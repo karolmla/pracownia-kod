@@ -1,8 +1,9 @@
 /**
  * Pracownia Fotoksiążki — zapis gotowych plików na Twój Dysk Google, wybór zdjęć ze Zdjęć Google,
- * link na 24 godziny i aktualizacje bez komputera (wersja 5 skryptu). Działa na Twoim koncie Google, bez opłat.
+ * link na 7 dni i aktualizacje bez komputera (wersja 6 skryptu). Działa na Twoim koncie Google, bez opłat.
  * Każda aplikacja zapisuje do swojego podfolderu (Ramki, Okładka, Odbitki, Generator obrazów…).
  *
+ * Wersja 6 = wersja 5 + link ważny 7 dni (zamiast 24 godzin) i mniej zapytań do Dysku przy sprzątaniu.
  * Wersja 5 = wersja 4 + aktualizuje się sama: raz dziennie sprawdza na GitHubie (karolmla/pracownia-kod, folder
  * „skrypt”), czy jest nowsza wersja, i sama ją instaluje (adres skryptu się nie zmienia, dostajesz wiadomość).
  * Twój kod dostępu i adres e-mail są tylko tutaj — na GitHubie w ich miejscu są znaczniki.
@@ -13,7 +14,7 @@
 
 var NAZWA_FOLDERU = 'Pracownia Fotoksiążki';
 var KOD_DOSTEPU = '__KOD_DOSTEPU__';   // ten sam kod jest w starterze (var DYSK=…); możesz go zmienić
-var WERSJA_SKRYPTU = 5;
+var WERSJA_SKRYPTU = 6;
 var MAKS_ROZMIAR = 2 * 1024 * 1024 * 1024;   // największy plik: 2 GB
 var ADRES_SESJI = /^https:\/\/([a-z0-9-]+\.)*googleapis\.com\/upload\/drive\/v3\/files\?/;   // tylko wysyłka na Dysk Google
 var NAZWA_PODFOLDERU = /^[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż ._-]{1,40}$/;
@@ -22,10 +23,11 @@ var NAZWA_PODFOLDERU = /^[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż ._-]{1,4
 var AKTUALIZUJ_SAM = true;   // false = skrypt nie aktualizuje się sam
 var AKTUALIZACJE = 'https://raw.githubusercontent.com/karolmla/pracownia-kod/main/skrypt/';
 
-/* Link na 24 godziny */
-var FOLDER_24H = 'Na 24 godziny';    // podfolder w folderze „Pracownia Fotoksiążki”
+/* Link na 7 dni (nazwy z „24” zostały z wersji 4 — znaczniki plików się nie zmieniają) */
+var FOLDER_24H = 'Na 7 dni';    // podfolder w folderze „Pracownia Fotoksiążki”
 var MAIL_24H = '__MAIL_24H__';    // tu przychodzą wiadomości; pusty = adres konta Google, na którym działa skrypt
-var GODZINY_24H = 24;                // po tylu godzinach plik znika z Dysku
+var GODZINY_24H = 7 * 24;            // po tylu godzinach plik znika z Dysku (7 dni)
+var CZAS_24H = '7 dni';              // to samo słowami, do wiadomości
 var CO_ILE_MINUT_24H = 15;           // co ile minut skrypt sprawdza, czy coś trzeba usunąć (1, 5, 10, 15 albo 30)
 var DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
 
@@ -71,10 +73,11 @@ function start(z) {
   if (!(rozmiar > 0 && rozmiar <= MAKS_ROZMIAR)) return { ok: false, error: 'nieprawidłowy rozmiar pliku' };
   var opis = { name: String(z.nazwa || 'plik').slice(0, 200) };
   if (z.na24) {
-    var l24 = stan24();   // bez poczty i bez włączonego usuwania plik na 24 godziny w ogóle nie powstaje
-    if (!l24.ok) return { ok: false, error: 'link na 24 godziny nie jest gotowy — ' + l24.error };
-    var zapas = Date.now() + (GODZINY_24H + 6) * 3600000;   // termin zapasowy; właściwy (24 godziny) ustawia się, gdy plik dotrze
+    var l24 = stan24();   // bez poczty i bez włączonego usuwania plik na 7 dni w ogóle nie powstaje
+    if (!l24.ok) return { ok: false, error: 'link na 7 dni nie jest gotowy — ' + l24.error };
+    var zapas = Date.now() + (GODZINY_24H + 6) * 3600000;   // termin zapasowy; właściwy (7 dni) ustawia się, gdy plik dotrze
     opis.parents = [folder(FOLDER_24H)];
+    PropertiesService.getScriptProperties().setProperty('zapis24', String(Date.now()));
     opis.properties = { pracownia24: '1', pracownia24do: String(zapas), pracownia24app: podfolderOk(z.podfolder) };
     termin24(zapas, false);
   } else {
@@ -381,7 +384,7 @@ function czytajTiff(b, t) {
 }
 
 /* Uruchom ręcznie po każdej aktualizacji skryptu (krok „sprawdz”) — nadaje uprawnienia, tworzy folder na Dysku,
-   sprawdza Zdjęcia Google i link na 24 godziny. Potem: Wdróż → Zarządzaj wdrożeniami → ołówek → Nowa wersja → Wdróż. */
+   sprawdza Zdjęcia Google i link na 7 dni. Potem: Wdróż → Zarządzaj wdrożeniami → ołówek → Nowa wersja → Wdróż. */
 function sprawdz() {
   var id = folder();
   Logger.log('Folder na Dysku: ' + DriveApp.getFolderById(id).getName());
@@ -403,11 +406,11 @@ function sprawdz() {
     var l24 = stan24();
     if (!l24.ok) throw new Error(l24.error);
     proba24();
-    MailApp.sendEmail({ to: l24.mail, name: 'Pracownia Fotoksiążki', subject: 'Pracownia Fotoksiążki: link na 24 godziny działa',
-      body: 'To wiadomość próbna ze skryptu Pracowni. Na ten adres będą przychodzić linki do plików wysłanych przyciskiem „Link na 24 h” i potwierdzenia, że plik zniknął z Dysku.' });
-    Logger.log('Link na 24 godziny: działa. Plik próbny zapisany i usunięty, wiadomość próbna poszła na ' + l24.mail + ', sprawdzanie co ' + CO_ILE_MINUT_24H + ' minut.');
+    MailApp.sendEmail({ to: l24.mail, name: 'Pracownia Fotoksiążki', subject: 'Pracownia Fotoksiążki: link na 7 dni działa',
+      body: 'To wiadomość próbna ze skryptu Pracowni. Na ten adres będą przychodzić linki do plików wysłanych przyciskiem „Link na 7 dni” i potwierdzenia, że plik zniknął z Dysku.' });
+    Logger.log('Link na 7 dni: działa. Plik próbny zapisany i usunięty, wiadomość próbna poszła na ' + l24.mail + ', sprawdzanie co ' + CO_ILE_MINUT_24H + ' minut.');
   } catch (e) {
-    Logger.log('Link na 24 godziny: jeszcze nie działa — ' + ((e && e.message) || e));
+    Logger.log('Link na 7 dni: jeszcze nie działa — ' + ((e && e.message) || e));
   }
   try {
     plikiProjektu();
@@ -420,12 +423,12 @@ function sprawdz() {
   }
 }
 
-/* ===================== Link na 24 godziny (od wersji 4) =====================
-   Pracownia wysyła plik do podfolderu „Na 24 godziny”. Gdy plik dotrze, skrypt wysyła Ci wiadomość z linkiem,
-   a po 24 godzinach sam usuwa plik z Dysku NA STAŁE (nie do kosza) i wysyła drugą wiadomość.
+/* ===================== Link na 7 dni (od wersji 4) =====================
+   Pracownia wysyła plik do podfolderu „Na 7 dni”. Gdy plik dotrze, skrypt wysyła Ci wiadomość z linkiem,
+   a po 7 dniach sam usuwa plik z Dysku NA STAŁE (nie do kosza) i wysyła drugą wiadomość.
    Skrypt usuwa wyłącznie pliki, które sam oznaczył przy zapisie (znacznik „pracownia24” we właściwościach pliku)
    — niczego innego na Dysku nie rusza. Bez działającej poczty i bez włączonego sprawdzania (wyzwalacz czasowy)
-   plik na 24 godziny w ogóle nie powstaje. */
+   plik na 7 dni w ogóle nie powstaje. */
 
 /* Czy wszystko jest gotowe: adres, poczta, sprawdzanie co kilkanaście minut. Tworzy wyzwalacz, gdy go nie ma. */
 function stan24() {
@@ -437,7 +440,7 @@ function stan24() {
     wyzwalaczAktualizacji();
     return { ok: true, mail: adres };
   } catch (e) {
-    return { ok: false, error: 'skrypt nie ma jeszcze zgody na wysyłanie wiadomości i pracę w tle — w edytorze skryptu uruchom funkcję „sprawdz”, zezwól, a potem wdróż nową wersję (0_INSTRUKCJA, „Link na 24 godziny”). Google: ' + String((e && e.message) || e).slice(0, 160) };
+    return { ok: false, error: 'skrypt nie ma jeszcze zgody na wysyłanie wiadomości i pracę w tle — w edytorze skryptu uruchom funkcję „sprawdz”, zezwól, a potem wdróż nową wersję (0_INSTRUKCJA, „Link na 7 dni”). Google: ' + String((e && e.message) || e).slice(0, 160) };
   }
 }
 
@@ -485,7 +488,7 @@ function pliki24() {
   return lista;
 }
 
-/* Plik dotarł na Dysk: ustaw termin (24 godziny od teraz) i wyślij wiadomość z linkiem. Wiadomość idzie tylko raz. */
+/* Plik dotarł na Dysk: ustaw termin (7 dni od teraz) i wyślij wiadomość z linkiem. Wiadomość idzie tylko raz. */
 function gotowe24(f) {
   var w = f.properties || {}, doKiedy = Number(w.pracownia24do) || 0, out = { mail: adresMail(), mailBlad: '' };
   if (w.pracownia24mail === 'blad') out.mailBlad = 'wiadomość z linkiem nie została wysłana';
@@ -504,7 +507,14 @@ function gotowe24(f) {
 }
 
 /* Uruchamia się samo co kilkanaście minut (wyzwalacz czasowy): usuwa pliki, którym minął termin. */
-function sprzatanie24() {
+function sprzatanie24(wymus) {
+  /* Wyzwalacz co kilkanaście minut: Dysk pytany tylko, gdy minął termin, niedawno był zapis albo minęła doba od pełnego sprawdzenia */
+  var pw = PropertiesService.getScriptProperties(), t0 = Date.now();
+  if (wymus !== true) {
+    var tt = Number(pw.getProperty('termin24')) || 0, zap = Number(pw.getProperty('zapis24')) || 0, pel = Number(pw.getProperty('pelne24')) || 0;
+    if ((!tt || t0 < tt) && t0 - zap > 2 * 3600000 && t0 - pel < 24 * 3600000) return;
+  }
+  pw.setProperty('pelne24', String(t0));
   var blokada = LockService.getScriptLock();
   if (!blokada.tryLock(5000)) return;
   try {
@@ -558,7 +568,7 @@ function usun24(f) {
 /* Usunięcie się nie udało: skrypt spróbuje ponownie przy następnym sprawdzeniu, a Ty dostaniesz ostrzeżenie (najwyżej raz na 12 godzin). */
 function blad24(f, e) {
   var p = PropertiesService.getScriptProperties(), klucz = 'blad24:' + f.id, ostatnio = Number(p.getProperty(klucz)) || 0;
-  Logger.log('Link na 24 godziny: „' + f.name + '” — ' + ((e && e.message) || e));
+  Logger.log('Link na 7 dni: „' + f.name + '” — ' + ((e && e.message) || e));
   if (Date.now() - ostatnio < 12 * 3600000) return;
   p.setProperty(klucz, String(Date.now()));
   try {
@@ -593,20 +603,20 @@ function mailLink(f, doKiedy) {
   var app = String((f.properties || {}).pracownia24app || '');
   MailApp.sendEmail({
     to: adresMail(), name: 'Pracownia Fotoksiążki',
-    subject: 'Link na 24 godziny: ' + nazwa,
+    subject: 'Link na 7 dni: ' + nazwa,
     body: 'Plik z Pracowni Fotoksiążki' + (app ? ' (' + app + ')' : '') + ' jest na Twoim Dysku Google.\n\n' +
           'Plik: ' + nazwa + ' (' + rozmiar + ')\n' +
           'Pobierz: ' + pobierz + '\n' +
           'Podgląd na Dysku: ' + podglad + '\n\n' +
           'Link działa po zalogowaniu na Twoje konto Google.\n' +
-          'Plik zniknie sam: ' + kiedy + ' (' + GODZINY_24H + ' godziny od zapisu). Dostaniesz wtedy drugą wiadomość.',
+          'Plik zniknie sam: ' + kiedy + ' (' + CZAS_24H + ' od zapisu). Dostaniesz wtedy drugą wiadomość.',
     htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#1C201B;max-width:560px">' +
           '<p>Plik z Pracowni Fotoksiążki' + (app ? ' (' + htmlEsc(app) + ')' : '') + ' jest na Twoim Dysku Google.</p>' +
           '<p style="margin:0 0 4px"><b>' + htmlEsc(nazwa) + '</b> (' + rozmiar + ')</p>' +
           '<p style="margin:18px 0"><a href="' + htmlEsc(pobierz) + '" style="display:inline-block;background:#C1401F;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px">Pobierz plik</a>' +
           ' &nbsp; <a href="' + htmlEsc(podglad) + '" style="color:#C1401F">Podgląd na Dysku</a></p>' +
           '<p>Link działa po zalogowaniu na Twoje konto Google.</p>' +
-          '<p>Plik zniknie sam: <b>' + kiedy + '</b> (' + GODZINY_24H + ' godziny od zapisu). Dostaniesz wtedy drugą wiadomość.</p></div>'
+          '<p>Plik zniknie sam: <b>' + kiedy + '</b> (' + CZAS_24H + ' od zapisu). Dostaniesz wtedy drugą wiadomość.</p></div>'
   });
 }
 
@@ -616,10 +626,10 @@ function mailUsuniety(f) {
   MailApp.sendEmail({
     to: adresMail(), name: 'Pracownia Fotoksiążki',
     subject: 'Usunięto z Dysku: ' + nazwa,
-    body: 'Plik „' + nazwa + '” (' + rozmiar + ') został usunięty z Twojego Dysku Google na stałe — minęły ' + GODZINY_24H + ' godziny od zapisu.' + kiedy + '\n' +
+    body: 'Plik „' + nazwa + '” (' + rozmiar + ') został usunięty z Twojego Dysku Google na stałe — minęło ' + CZAS_24H + ' od zapisu.' + kiedy + '\n' +
           'Link z poprzedniej wiadomości już nie działa.',
     htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#1C201B;max-width:560px">' +
-          '<p>Plik <b>' + htmlEsc(nazwa) + '</b> (' + rozmiar + ') został usunięty z Twojego Dysku Google na stałe — minęły ' + GODZINY_24H + ' godziny od zapisu.' + kiedy + '</p>' +
+          '<p>Plik <b>' + htmlEsc(nazwa) + '</b> (' + rozmiar + ') został usunięty z Twojego Dysku Google na stałe — minęło ' + CZAS_24H + ' od zapisu.' + kiedy + '</p>' +
           '<p>Link z poprzedniej wiadomości już nie działa.</p></div>'
   });
 }
@@ -630,7 +640,7 @@ function proba24() {
   var id = plik.getId();
   wlasciwosci(id, { pracownia24: '1', pracownia24do: String(Date.now() - 60000), pracownia24mail: '1', pracownia24test: '1' });
   for (var k = 0; k < 6; k++) {   // Dysk potrzebuje czasem kilku sekund, zanim pokaże nowy plik w wyszukiwaniu
-    sprzatanie24();
+    sprzatanie24(true);
     if (dysk('get', DRIVE_API + '/' + encodeURIComponent(id) + '?fields=id').getResponseCode() === 404) return;
     Utilities.sleep(2500);
   }

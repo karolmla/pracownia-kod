@@ -1,8 +1,8 @@
 {
-  "wersja": 5,
-  "opis": "skrypt aktualizuje się sam z GitHuba (raz dziennie), bez komputera.",
+  "wersja": 6,
+  "opis": "link w „Gotowych plikach” ważny 7 dni (zamiast 24 godzin), potem plik sam znika z Dysku; mniej zapytań do Dysku.",
   "skrypt": "Dysk_Google_skrypt.gs",
   "manifest": "appsscript.json",
-  "sha256Skrypt": "97c0c26bcea51983625c20ac9449eb74983e116a2947b839011d616c369b9187",
+  "sha256Skrypt": "98cbe58eeebc5c639ba031494a5902e965d837811c51c7d39d88d6d574f9974a",
   "sha256Manifest": "349b03d999674ebfec695b20a9ebe8fa5a913b5dc9113194fd7e90a549c83397"
 }
