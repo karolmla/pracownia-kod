@@ -20,7 +20,7 @@ Linki:
 - Serwer Synology (foldery w Synology Photos): https://claude.ai/chat/1f651a68-6608-4c34-9618-648b3ef48ccd
 
 ETAP 1 — ODBITKI (gotowe; mają działać od razu)
-1. Weź z folderu na Dysku (albo z plików projektu) pliki: instrukcje_projektu.txt i pracownia_chatgpt.py. Zapisz pracownia_chatgpt.py bez zmian w /mnt/data.
+1. Weź ze źródeł projektu (folder „ChatGPT – pliki projektu” z Dysku) pliki: instrukcje_projektu.txt i pracownia_chatgpt.py.txt (to kod Pythona zapisany jako tekst). Zapisz treść pracownia_chatgpt.py.txt bez zmian jako /mnt/data/pracownia_chatgpt.py.
 2. W Pythonie załaduj pomocnika (kod ładowania jest w instrukcje_projektu.txt) i uruchom p.test(). Ma wypisać „Wszystko zgodne z Odbitkami”. Jeśli nie — podaj wynik w podsumowaniu i blok dla Claude’a.
 3. Od teraz stosuj instrukcje_projektu.txt (część ODBITKI) w tym czacie i w każdym następnym czacie projektu.
 4. Sprawdź na Dysku „Pracownia Fotoksiążki/Porównaj AI”. Jeśli są zlecenia bez wyniku ChatGPT — zrób je wszystkie (procedura „Zrób zlecenia” z instrukcji).

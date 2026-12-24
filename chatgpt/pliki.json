@@ -6,13 +6,13 @@
       "nazwa": "PROMPT_START.txt",
       "sciezka": "chatgpt/PROMPT_START.txt",
       "typ": "text/plain",
-      "sha256": "d0ba7f53132c64f1df98f5472214b34cd02acca7ae5a46a92300aab955204117"
+      "sha256": "486f0b1392ecd2f0b65caacdb9f9822715a55b56c436de8e5e9bca013d19b487"
     },
     {
       "nazwa": "instrukcje_projektu.txt",
       "sciezka": "chatgpt/instrukcje_projektu.txt",
       "typ": "text/plain",
-      "sha256": "e9dd2a6bab710c47371b3e8813750bee52ad0854e728a224b47a800425df2a46"
+      "sha256": "f8b74b0683fd92a8544d2c1f66fb950f685223afab43fe045b3bcc6c9f6a5355"
     },
     {
       "nazwa": "pracownia_chatgpt.py",
@@ -21,10 +21,16 @@
       "sha256": "534c323bf4b1afdc7b831b6f5f4fdf15d3fa2411d0f4c4900385cabdecc15fec"
     },
     {
+      "nazwa": "pracownia_chatgpt.py.txt",
+      "sciezka": "chatgpt/pracownia_chatgpt.py",
+      "typ": "text/plain",
+      "sha256": "534c323bf4b1afdc7b831b6f5f4fdf15d3fa2411d0f4c4900385cabdecc15fec"
+    },
+    {
       "nazwa": "README.md",
       "sciezka": "chatgpt/README.md",
       "typ": "text/markdown",
-      "sha256": "778ef15fccb3c64f45dd45b9e4b0a5de8793bb5109b1d6906f32039f9f746e7f"
+      "sha256": "f6d6cacd4b1c186b9547edd0e174d511f971a722b5c5b2b2a4f484d0e710573b"
     }
   ],
   "zrodla": [

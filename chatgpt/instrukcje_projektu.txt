@@ -12,11 +12,13 @@ ZASADY PRACY (ZAWSZE)
 
 NARZĘDZIA
 - Generowanie obrazów: edycja dołączonego zdjęcia.
-- Python z pomocnikiem z plików projektu. Na początku pracy uruchom:
-    import glob, importlib.util
-    f = sorted(glob.glob('/mnt/data/**/pracownia_chatgpt*.py', recursive=True))[-1]
+- Python z pomocnikiem ze źródeł projektu (folder „ChatGPT – pliki projektu” z Dysku: plik „pracownia_chatgpt.py.txt” to kod Pythona). Na początku pracy uruchom:
+    import glob, importlib.util, shutil
+    f = '/mnt/data/pracownia_chatgpt.py'
+    k = [x for x in glob.glob('/mnt/data/**/pracownia_chatgpt*', recursive=True) if x != f]
+    if k: shutil.copy(sorted(k)[-1], f)
     s = importlib.util.spec_from_file_location('p', f); p = importlib.util.module_from_spec(s); s.loader.exec_module(p); print(p.WERSJA)
-  Jeśli pliku nie ma w /mnt/data, odczytaj „pracownia_chatgpt.py” z plików projektu i zapisz go bez zmian jako /mnt/data/pracownia_chatgpt.py.
+  Jeśli Python nie widzi tego pliku, odczytaj „pracownia_chatgpt.py.txt” ze źródeł projektu (albo z Dysku) i zapisz jego treść bez zmian jako /mnt/data/pracownia_chatgpt.py, potem uruchom to samo.
 - Dysk Google (aplikacja Google Drive w ChatGPT).
 
 „ZRÓB ZLECENIA” — WSZYSTKIE PO KOLEI, OD NAJSTARSZEGO

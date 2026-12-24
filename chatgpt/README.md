@@ -9,14 +9,14 @@ Wyniki wracają do Pracowni przez Dysk Google, do zakładki **„Porównaj AI”
 | Plik | Do czego |
 |---|---|
 | `instrukcje_projektu.txt` | Wklejasz w „Instrukcje” projektu w ChatGPT. To „prompt” całej Pracowni dla ChatGPT. |
-| `pracownia_chatgpt.py` | Dodajesz do „Plików” projektu. Pomocnik, którego ChatGPT uruchamia w swoim Pythonie. |
+| `pracownia_chatgpt.py` | Pomocnik, którego ChatGPT uruchamia w swoim Pythonie. Na Dysku jest też jako `pracownia_chatgpt.py.txt`, bo źródła projektu w ChatGPT nie przyjmują plików .py. |
 | `README.md` | Ten opis. |
 
 ## Ustawienie (raz, ok. 5 minut)
 
 1. ChatGPT → **Projekty** → **Nowy projekt** → nazwa **Pracownia – ChatGPT**.
 2. W projekcie: **Instrukcje** → wklej całą treść `instrukcje_projektu.txt` → Zapisz.
-3. W projekcie: **Pliki** → dodaj `pracownia_chatgpt.py` (z Dysku Google: „Pracownia Fotoksiążki/ChatGPT – pliki projektu”, albo pobrany z GitHuba).
+3. W projekcie: **Źródła** → **Dodaj źródło** → **Dysk Google** → link do folderu „Pracownia Fotoksiążki/ChatGPT – pliki projektu”. Skrypt Pracowni odświeża ten folder sam co dobę, więc projekt ma zawsze najnowsze pliki.
 4. Dysk Google musi być połączony z ChatGPT (Ustawienia → Aplikacje → Google Drive), z prawem zapisu.
 
 ## Używanie
