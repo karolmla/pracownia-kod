@@ -1,8 +1,13 @@
 /**
  * Pracownia Fotoksiążki — zapis gotowych plików na Twój Dysk Google, wybór zdjęć ze Zdjęć Google,
- * link na 7 dni i aktualizacje bez komputera (wersja 6 skryptu). Działa na Twoim koncie Google, bez opłat.
+ * link na 7 dni, wspólny folder „Porównaj AI” i aktualizacje bez komputera (wersja 7 skryptu).
+ * Działa na Twoim koncie Google, bez opłat.
  * Każda aplikacja zapisuje do swojego podfolderu (Ramki, Okładka, Odbitki, Generator obrazów…).
  *
+ * Wersja 7 = wersja 6 + „Porównaj AI”: ta sama odbitka z Gemini i z ChatGPT w jednym folderze na Dysku
+ * („Pracownia Fotoksiążki/Porównaj AI/…”). Kopie do porównania skrypt sam usuwa na stałe 24 godziny po ich
+ * utworzeniu (także przy zamkniętej Pracowni), a wybrany wynik kopiuje do „Pracownia Fotoksiążki/Odbitki/
+ * Wybrane z Porównaj AI” — ta kopia zostaje. Bez nowych zgód Google: zainstaluje się sama.
  * Wersja 6 = wersja 5 + link ważny 7 dni (zamiast 24 godzin) i mniej zapytań do Dysku przy sprzątaniu.
  * Wersja 5 = wersja 4 + aktualizuje się sama: raz dziennie sprawdza na GitHubie (karolmla/pracownia-kod, folder
  * „skrypt”), czy jest nowsza wersja, i sama ją instaluje (adres skryptu się nie zmienia, dostajesz wiadomość).
@@ -14,7 +19,7 @@
 
 var NAZWA_FOLDERU = 'Pracownia Fotoksiążki';
 var KOD_DOSTEPU = '__KOD_DOSTEPU__';   // ten sam kod jest w starterze (var DYSK=…); możesz go zmienić
-var WERSJA_SKRYPTU = 6;
+var WERSJA_SKRYPTU = 7;
 var MAKS_ROZMIAR = 2 * 1024 * 1024 * 1024;   // największy plik: 2 GB
 var ADRES_SESJI = /^https:\/\/([a-z0-9-]+\.)*googleapis\.com\/upload\/drive\/v3\/files\?/;   // tylko wysyłka na Dysk Google
 var NAZWA_PODFOLDERU = /^[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż ._-]{1,40}$/;
@@ -37,6 +42,15 @@ var CZESC_ZDJECIA = 6 * 1024 * 1024;   // zdjęcie wraca do Pracowni w częścia
 var ZDJECIA_WPROST = /^image\/(jpeg|jpg|pjpeg|png|gif|webp|bmp)$/i;   // te formaty przeglądarka otworzy — idą jako oryginał
 var PAMIEC_ZDJEC = 3600;   // sekundy: tyle Google trzyma ważne linki do wybranych zdjęć
 
+/* Porównaj AI (od wersji 7) */
+var FOLDER_POR = 'Porównaj AI';                 // folder tymczasowy w „Pracownia Fotoksiążki”, w nim folder na każde porównanie
+var FOLDER_POR_WYB = 'Wybrane z Porównaj AI';   // trwały folder w „Pracownia Fotoksiążki/Odbitki”
+var GODZINY_POR = 24;                           // kopie do porównania znikają po tylu godzinach od utworzenia
+var MAKS_POR = 45 * 1024 * 1024;                // największy plik w porównaniu: 45 MB (skrypt musi móc policzyć jego sumę SHA-256)
+var DOSTAWCY_POR = { gemini: 'Gemini', chatgpt: 'ChatGPT' };
+var POLA_POR = 'id,name,mimeType,size,createdTime,parents,properties,sha256Checksum,imageMediaMetadata(width,height),webViewLink';
+var POLA_KAT = 'id,name,createdTime,properties,description,webViewLink';
+
 function doGet() {
   return wynik({ ok: true, app: 'pracownia-dysk', wersja: WERSJA_SKRYPTU });
 }
@@ -46,12 +60,17 @@ function doPost(e) {
     var z = JSON.parse(e.postData.contents);
     if (!KOD_DOSTEPU || /^__/.test(KOD_DOSTEPU)) return wynik({ ok: false, error: 'skrypt nie ma kodu dostępu (KOD_DOSTEPU)' });
     if (z.kod !== KOD_DOSTEPU) return wynik({ ok: false, error: 'zły kod dostępu' });
-    if (z.akcja === 'test' || z.akcja === 'start') zapasowe24();
+    if (z.akcja === 'test' || z.akcja === 'start' || z.akcja === 'por_lista') zapasowe24();
     if (z.akcja === 'test') {
       folder();
       var l24 = stan24();
-      return wynik({ ok: true, folder: NAZWA_FOLDERU, wersja: WERSJA_SKRYPTU, podfoldery: true, zdjecia: true, link24: l24.ok, link24Blad: l24.ok ? '' : l24.error });
+      return wynik({ ok: true, folder: NAZWA_FOLDERU, wersja: WERSJA_SKRYPTU, podfoldery: true, zdjecia: true, link24: l24.ok, link24Blad: l24.ok ? '' : l24.error, porownaj: true });
     }
+    if (z.akcja === 'por_nowe') return wynik(porNowe(z));
+    if (z.akcja === 'por_lista') return wynik(porLista(z));
+    if (z.akcja === 'por_pobierz') return wynik(porPobierz(z));
+    if (z.akcja === 'por_zachowaj') return wynik(porZachowaj(z));
+    if (z.akcja === 'por_usun') return wynik(porUsun(z));
     if (z.akcja === 'start') return wynik(start(z));
     if (z.akcja === 'czesc') return wynik(czesc(z));
     if (z.akcja === 'stan') return wynik(stan(z));
@@ -80,10 +99,14 @@ function start(z) {
     PropertiesService.getScriptProperties().setProperty('zapis24', String(Date.now()));
     opis.properties = { pracownia24: '1', pracownia24do: String(zapas), pracownia24app: podfolderOk(z.podfolder) };
     termin24(zapas, false);
+  } else if (z.por) {
+    var pz = porStart(z, rozmiar);   // Porównaj AI: plik idzie do folderu porównania (albo do „Wybrane z Porównaj AI”)
+    if (!pz.ok || pz.duplikat) return pz;
+    opis.name = pz.nazwa; opis.parents = [pz.folder]; opis.properties = pz.wlasciwosci;
   } else {
     opis.parents = [folder(z.podfolder)];
   }
-  var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=' + (z.na24 ? encodeURIComponent(POLA_24H) : 'id,name,webViewLink'), {
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=' + (z.na24 ? encodeURIComponent(POLA_24H) : z.por ? encodeURIComponent(POLA_POR) : 'id,name,webViewLink'), {
     method: 'post',
     contentType: 'application/json; charset=UTF-8',
     headers: {
@@ -141,6 +164,7 @@ function odpowiedz(r, z) {
   }
   if (kod === 200 || kod === 201) {
     var f = JSON.parse(r.getContentText());
+    if (z.por) return porKoniec(f);
     var out = { ok: true, gotowe: true, id: f.id, nazwa: f.name, folder: sciezka(z.podfolder), link: linkPodgladu(f) };
     if (z.na24) {
       if (!f.properties) f = plikZDysku(f.id) || f;
@@ -508,6 +532,7 @@ function gotowe24(f) {
 
 /* Uruchamia się samo co kilkanaście minut (wyzwalacz czasowy): usuwa pliki, którym minął termin. */
 function sprzatanie24(wymus) {
+  try { sprzataniePor(wymus === true); } catch (ePor) { Logger.log('Porównaj AI — sprzątanie: ' + ((ePor && ePor.message) || ePor)); }
   /* Wyzwalacz co kilkanaście minut: Dysk pytany tylko, gdy minął termin, niedawno był zapis albo minęła doba od pełnego sprawdzenia */
   var pw = PropertiesService.getScriptProperties(), t0 = Date.now();
   if (wymus !== true) {
@@ -550,8 +575,10 @@ function termin24(ms, nadpisz) {
 
 function zapasowe24() {
   try {
-    var t = Number(PropertiesService.getScriptProperties().getProperty('termin24')) || 0;
+    var p = PropertiesService.getScriptProperties();
+    var t = Number(p.getProperty('termin24')) || 0, tp = Number(p.getProperty('terminPor')) || 0;
     if (t && Date.now() > t + 2 * CO_ILE_MINUT_24H * 60000) sprzatanie24();
+    else if (tp && Date.now() > tp + 2 * CO_ILE_MINUT_24H * 60000) sprzataniePor(false);
   } catch (e) {}
 }
 
@@ -785,6 +812,411 @@ function wyzwalaczAktualizacji() {
   if (!AKTUALIZUJ_SAM) return;
   var jest = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'aktualizacja'; });
   if (!jest) ScriptApp.newTrigger('aktualizacja').timeBased().everyDays(1).atHour(4).create();
+}
+
+/* ===================== Porównaj AI (od wersji 7) =====================
+   Ta sama odbitka zrobiona przez Gemini (A) i przez ChatGPT (B) leży w JEDNYM folderze na Dysku:
+   „Pracownia Fotoksiążki/Porównaj AI/<data> – <zdjęcie> – <format>/”. W folderze są: kopia oryginału,
+   zlecenie dla ChatGPT (to samo polecenie, które dostało Gemini), wynik A i wynik B. Wynik B można dodać
+   w Pracowni przyciskiem albo po prostu zapisać obraz w tym folderze (np. z aplikacji ChatGPT przez
+   „Udostępnij → Dysk”) — skrypt sam go zauważy i podpisze jako wynik ChatGPT.
+   Każda kopia ma własny termin: 24 godziny od jej utworzenia. Po terminie skrypt nie oddaje jej Pracowni
+   (dostęp zablokowany od razu), a przy najbliższym sprawdzeniu (wyzwalacz co 15 minut) usuwa ją z Dysku NA
+   STAŁE, bez kosza. Skrypt usuwa tylko foldery i pliki z własnym znacznikiem („pracowniaPor”). Wybrany wynik
+   idzie jako KOPIA do „Pracownia Fotoksiążki/Odbitki/Wybrane z Porównaj AI” i tam zostaje.
+   Format rekordu: comparison-v1 (opis w repozytorium: porownaj/comparison-v1.md). */
+
+function porFolder() { return folder(FOLDER_POR); }
+function porFolderWyb() {
+  return znajdz(PropertiesService.getScriptProperties(), 'folder:Odbitki/' + FOLDER_POR_WYB, folder('Odbitki'), FOLDER_POR_WYB);
+}
+function porIso(ms) { return new Date(Number(ms)).toISOString(); }
+function porHex64(s) { return typeof s === 'string' && /^[0-9a-f]{64}$/.test(s); }
+function porNazwa(s, ile) {
+  s = String(s || '').replace(/[\u0000-\u001f\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.slice(0, ile || 80) || 'zdjęcie';
+}
+
+/* Kanoniczny JSON (do settings_hash): klucze po normalizacji NFC posortowane, bez spacji, napisy w NFC. */
+function porKanon(v) {
+  if (v === null) return 'null';
+  if (typeof v === 'string') return JSON.stringify(v.normalize('NFC'));
+  if (typeof v === 'number') { if (!isFinite(v)) throw new Error('wymagania zawierają nieprawidłową liczbę'); return JSON.stringify(v); }
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (Array.isArray(v)) return '[' + v.map(porKanon).join(',') + ']';
+  if (typeof v === 'object') {
+    var k = Object.keys(v).map(function (x) { return [x.normalize('NFC'), x]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+    return '{' + k.map(function (x) { return JSON.stringify(x[0]) + ':' + porKanon(v[x[1]]); }).join(',') + '}';
+  }
+  throw new Error('wymagania zawierają niedozwoloną wartość');
+}
+/* settings_hash opisuje wymagania BEZ nazwy producenta modelu — takie klucze są odrzucane. */
+var POR_ZAKAZANE = /^(provider|dostawca|producent|model|model_?name|nazwa_?modelu|vendor|engine|silnik)$/i;
+function porSprawdzWymagania(v, glebokosc) {
+  if ((glebokosc || 0) > 8) throw new Error('wymagania są zbyt zagnieżdżone');
+  if (v && typeof v === 'object') Object.keys(v).forEach(function (k) {
+    if (POR_ZAKAZANE.test(k)) throw new Error('wymagania nie mogą zawierać pola „' + k + '” (settings_hash jest bez nazwy producenta modelu)');
+    porSprawdzWymagania(v[k], (glebokosc || 0) + 1);
+  });
+}
+function porIdz(src, setHash) { return 'cmp-' + sha256(src + ':' + setHash).slice(0, 24); }
+
+/* Lista plików z Dysku (z kolejnymi stronami). */
+function porListaDysku(q, pola) {
+  var lista = [], token = '', strony = 0;
+  do {
+    var r = dysk('get', DRIVE_API + '?q=' + encodeURIComponent(q) + '&spaces=drive&pageSize=200&fields=' + encodeURIComponent('nextPageToken,files(' + pola + ')') +
+                        (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+    if (r.getResponseCode() !== 200) throw new Error('Dysk nie podał listy plików (' + r.getResponseCode() + ') ' + r.getContentText().slice(0, 160));
+    var j = JSON.parse(r.getContentText());
+    (j.files || []).forEach(function (f) { lista.push(f); });
+    token = j.nextPageToken || '';
+  } while (token && ++strony < 20);
+  return lista;
+}
+function porKatalogi() {
+  return porListaDysku("properties has { key='pracowniaPor' and value='k' } and trashed=false", POLA_KAT);
+}
+function porKatalog(cid) {
+  var l = porListaDysku("properties has { key='porId' and value='" + cid + "' } and properties has { key='pracowniaPor' and value='k' } and trashed=false", POLA_KAT);
+  return l[0] || null;
+}
+function porDzieci(ids) {
+  var wynikL = [];
+  for (var i = 0; i < ids.length; i += 25) {
+    var q = '(' + ids.slice(i, i + 25).map(function (id) { return "'" + id + "' in parents"; }).join(' or ') + ') and trashed=false';
+    wynikL = wynikL.concat(porListaDysku(q, POLA_POR));
+  }
+  return wynikL;
+}
+function porUsunPlik(id) {
+  var r = dysk('delete', DRIVE_API + '/' + encodeURIComponent(id));
+  var kod = r.getResponseCode();
+  if (kod !== 204 && kod !== 200 && kod !== 404) throw new Error('Dysk nie usunął pliku (' + kod + ') ' + r.getContentText().slice(0, 160));
+}
+/* SHA-256 pliku: z Dysku (sha256Checksum), a gdy go nie ma — liczy skrypt (plik do 45 MB). */
+function porSha(f) {
+  if (porHex64(f.sha256Checksum)) return f.sha256Checksum;
+  if (Number(f.size) > MAKS_POR) throw new Error('plik jest większy niż ' + Math.round(MAKS_POR / 1048576) + ' MB');
+  var r = dysk('get', DRIVE_API + '/' + encodeURIComponent(f.id) + '?alt=media');
+  if (r.getResponseCode() !== 200) throw new Error('Dysk nie oddał pliku do sprawdzenia (' + r.getResponseCode() + ')');
+  return hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, r.getContent()));
+}
+function zmianaPor() { PropertiesService.getScriptProperties().setProperty('porZmiana', String(Date.now())); }
+function terminPor(ms, nadpisz) {
+  var p = PropertiesService.getScriptProperties(), bylo = Number(p.getProperty('terminPor')) || 0;
+  if (!ms) { if (nadpisz) p.deleteProperty('terminPor'); return; }
+  if (nadpisz || !bylo || ms < bylo) p.setProperty('terminPor', String(ms));
+}
+function porZadanie(k) { try { var d = JSON.parse(k.description || '{}'); return d && d.typ === 'zlecenie' ? d : {}; } catch (e) { return {}; } }
+
+/* Rekord comparison-v1 jednego wyniku. */
+function porRekord(f, k) {
+  var w = f.properties || {}, kw = (k && k.properties) || {};
+  return {
+    schema_version: 1, comparison_id: w.porId, source_sha256: kw.porSrc || '', settings_hash: kw.porSet || '',
+    variant_id: w.porProv + '-' + String(w.porSha).slice(0, 16), provider: w.porProv,
+    created_at: porIso(w.porUtw), expires_at: porIso(w.porDo), asset_ref: 'drive:' + f.id, asset_sha256: w.porSha,
+    mime_type: w.porMime || f.mimeType, width: Number(w.porW) || 0, height: Number(w.porH) || 0,
+    nazwa: f.name, rozmiar: Number(f.size) || 0
+  };
+}
+
+/* Plik wrzucony do folderu porównania ręcznie (bez znacznika): obraz = wynik ChatGPT, reszta = śmieć z terminem.
+   Termin liczy się od chwili, w której plik pojawił się na Dysku (createdTime). */
+function porRejestruj(f, k, rodzenstwo) {
+  var kw = k.properties || {}, teraz = Date.now(), utw = Date.parse(f.createdTime) || teraz, doKiedy = utw + GODZINY_POR * 3600000;
+  var obraz = /^image\/(png|jpeg|jpg|webp|gif|bmp|heic|heif|avif)$/i.test(f.mimeType || '');
+  var znak = { pracowniaPor: 'x', porId: kw.porId, porUtw: String(utw), porDo: String(doKiedy) };
+  if (obraz && Number(f.size) <= MAKS_POR && teraz < doKiedy) {
+    var sha = porSha(f);
+    var dubel = sha === kw.porSrc || rodzenstwo.some(function (g) { var w = g.properties || {}; return g.id !== f.id && w.porSha === sha && (w.pracowniaPor === 'w' || w.pracowniaPor === 'o'); });
+    if (!dubel) {
+      var md = f.imageMediaMetadata || {};
+      znak = { pracowniaPor: 'w', porId: kw.porId, porProv: 'chatgpt', porSha: sha, porUtw: String(utw), porDo: String(doKiedy),
+               porW: String(md.width || 0), porH: String(md.height || 0), porMime: String(f.mimeType || '').replace('image/jpg', 'image/jpeg'), porOk: '1', porRecznie: '1' };
+      var nowa = /^B – ChatGPT – /.test(f.name) ? f.name : 'B – ChatGPT – ' + porNazwa(f.name, 120);
+      var r = dysk('patch', DRIVE_API + '/' + encodeURIComponent(f.id) + '?fields=' + encodeURIComponent(POLA_POR), { name: nowa, properties: znak });
+      if (r.getResponseCode() !== 200) throw new Error('Dysk nie podpisał wyniku ChatGPT (' + r.getResponseCode() + ')');
+      terminPor(doKiedy, false); zmianaPor();
+      return JSON.parse(r.getContentText());
+    }
+  }
+  wlasciwosci(f.id, znak);
+  f.properties = znak;
+  terminPor(doKiedy, false);
+  return f;
+}
+
+/* Opis jednego porównania dla Pracowni (tylko kopie, którym nie minął termin). */
+function porOpis(k, dzieci, teraz) {
+  var kw = k.properties || {}, zad = porZadanie(k), out = {
+    comparison_id: kw.porId, source_sha256: kw.porSrc, settings_hash: kw.porSet, folderId: k.id, link: k.webViewLink || ('https://drive.google.com/drive/folders/' + k.id),
+    nazwa: zad.nazwa || k.name, format: zad.format || '', settings: zad.settings || null, utworzono: porIso(kw.porUtw), wygasa: porIso(kw.porDo),
+    wybrano: kw.porWyb || '', oryginal: null, warianty: []
+  };
+  dzieci.forEach(function (f) {
+    var w = f.properties || {};
+    if (!(Number(w.porDo) > teraz)) return;
+    if (w.pracowniaPor === 'o') out.oryginal = { id: f.id, nazwa: f.name, mime: f.mimeType, rozmiar: Number(f.size) || 0, sha256: w.porSha, wygasa: porIso(w.porDo) };
+    else if (w.pracowniaPor === 'w' && w.porOk === '1') { var rek = porRekord(f, k); rek.link = linkPodgladu(f); out.warianty.push(rek); }
+  });
+  out.warianty.sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; });
+  return out;
+}
+
+/* Nowe porównanie: folder + zlecenie dla ChatGPT. To samo zdjęcie i te same wymagania = to samo porównanie. */
+function porNowe(z) {
+  var c = z.porownanie || {}, src = String(c.source_sha256 || ''), set = c.settings;
+  if (!porHex64(src)) return { ok: false, error: 'brak source_sha256 (SHA-256 oryginału)' };
+  if (!set || typeof set !== 'object' || Array.isArray(set)) return { ok: false, error: 'brak wymagań obróbki (settings)' };
+  porSprawdzWymagania(set);
+  var kanon = porKanon(set);
+  if (kanon.length > 20000) return { ok: false, error: 'wymagania są za długie' };
+  var setHash = sha256(kanon), cid = porIdz(src, setHash);
+  if (c.settings_hash && c.settings_hash !== setHash) return { ok: false, error: 'settings_hash nie zgadza się z wymaganiami' };
+  if (c.comparison_id && c.comparison_id !== cid) return { ok: false, error: 'comparison_id nie zgadza się z oryginałem i wymaganiami' };
+  var teraz = Date.now(), k = porKatalog(cid);
+  if (k) return { ok: true, istnialo: true, porownanie: porOpis(k, porDzieci([k.id]), teraz) };
+  wyzwalacz24();   // sprzątanie co 15 minut musi działać, zanim powstanie pierwsza kopia
+  var doKiedy = teraz + GODZINY_POR * 3600000, nazwa = porNazwa(c.nazwa, 60), format = porNazwa(c.format || '', 30);
+  var zad = { schema_version: 1, typ: 'zlecenie', comparison_id: cid, source_sha256: src, settings_hash: setHash, settings: set,
+              nazwa: nazwa, format: c.format ? format : '', created_at: porIso(teraz), expires_at: porIso(doKiedy) };
+  var r = dysk('post', DRIVE_API + '?fields=' + encodeURIComponent(POLA_KAT), {
+    name: Utilities.formatDate(new Date(teraz), 'Europe/Warsaw', 'dd.MM.yyyy HH.mm') + ' – ' + nazwa + (c.format ? ' – ' + format : ''),
+    mimeType: 'application/vnd.google-apps.folder', parents: [porFolder()], description: JSON.stringify(zad),
+    properties: { pracowniaPor: 'k', porId: cid, porSrc: src, porSet: setHash, porUtw: String(teraz), porDo: String(doKiedy) }
+  });
+  if (r.getResponseCode() !== 200) return { ok: false, error: 'Dysk nie utworzył folderu porównania (' + r.getResponseCode() + ')' };
+  k = JSON.parse(r.getContentText());
+  var plik = DriveApp.getFolderById(k.id).createFile('1 – zlecenie dla ChatGPT.txt', porZlecenieTxt(zad, doKiedy), 'text/plain');
+  wlasciwosci(plik.getId(), { pracowniaPor: 'z', porId: cid, porUtw: String(teraz), porDo: String(doKiedy) });
+  PropertiesService.getScriptProperties().setProperty('porZapis', String(teraz));
+  terminPor(doKiedy, false); zmianaPor();
+  return { ok: true, porownanie: porOpis(k, [], teraz) };
+}
+
+function porZlecenieTxt(zad, doKiedy) {
+  var s = zad.settings || {}, pol = typeof s.polecenie === 'string' ? s.polecenie : JSON.stringify(s, null, 2);
+  return 'ZLECENIE DLA CHATGPT — Porównaj AI (Pracownia Fotoksiążki)\n' +
+    'Zdjęcie: ' + zad.nazwa + (zad.format ? ' · format: ' + zad.format : '') + '\n\n' +
+    'Co zrobić:\n' +
+    '1. Dołącz w ChatGPT plik „0 – oryginał – …” z tego folderu (albo to samo zdjęcie z telefonu).\n' +
+    '2. Wykonaj polecenie poniżej (to samo, które dostało Gemini) i oddaj JEDEN obraz.\n' +
+    '3. Zapisz obraz w TYM folderze na Dysku Google (w ChatGPT: Udostępnij → Dysk → ten folder) albo dodaj go w Pracowni\n' +
+    '   przyciskiem „Dodaj wynik ChatGPT”. Pracownia sama ułoży go obok wyniku Gemini.\n\n' +
+    'Wszystko w tym folderze zniknie samo: ' + kiedyPL(doKiedy) + ' (24 godziny od utworzenia porównania).\n' +
+    'Wybrany wynik zostaje w projekcie Odbitek i w folderze „Odbitki/Wybrane z Porównaj AI”.\n\n' +
+    '==== POLECENIE ====\n' + pol + '\n==== KONIEC POLECENIA ====\n\n' +
+    'Dane techniczne (comparison-v1, nie zmieniaj):\n' + JSON.stringify(zad) + '\n';
+}
+
+/* Początek wysyłki pliku porównania (wołane z start). Duplikat = ten sam plik od tego samego dostawcy. */
+function porStart(z, rozmiar) {
+  var p = z.por || {}, cid = String(p.comparison_id || ''), rola = String(p.rola || ''), sha = String(p.asset_sha256 || '');
+  if (!/^cmp-[0-9a-f]{24}$/.test(cid)) return { ok: false, error: 'nieprawidłowy comparison_id' };
+  if (rozmiar > MAKS_POR) return { ok: false, error: 'plik jest większy niż ' + Math.round(MAKS_POR / 1048576) + ' MB' };
+  if (!porHex64(sha)) return { ok: false, error: 'brak sumy SHA-256 pliku' };
+  var k = porKatalog(cid), teraz = Date.now(), pw = PropertiesService.getScriptProperties();
+  if (rola === 'wybrany') {
+    var prov0 = String(p.provider || '');
+    if (!DOSTAWCY_POR[prov0]) return { ok: false, error: 'nieznany dostawca' };
+    var cel = porFolderWyb();
+    var juz = porListaDysku("'" + cel + "' in parents and properties has { key='porSha' and value='" + sha + "' } and trashed=false", POLA_POR);
+    if (juz.length) return { ok: true, duplikat: true, gotowe: true, wybrany: { id: juz[0].id, link: linkPodgladu(juz[0]), sha256: sha, folder: NAZWA_FOLDERU + '/Odbitki/' + FOLDER_POR_WYB } };
+    return { ok: true, folder: cel, nazwa: porNazwa(p.nazwa, 150),
+             wlasciwosci: { pracowniaWyb: '1', porId: cid, porProv: prov0, porSha: sha, porMime: String(p.mime_type || z.typ || '') } };
+  }
+  if (!k) return { ok: false, error: 'nie ma takiego porównania na Dysku (mogło już wygasnąć po 24 godzinach)' };
+  var kw = k.properties || {}, dzieci = porDzieci([k.id]);
+  if (rola === 'oryginal') {
+    if (sha !== kw.porSrc) return { ok: false, error: 'to nie jest oryginał tego porównania (inna suma SHA-256)' };
+    if (!(Number(kw.porDo) > teraz)) return { ok: false, error: 'to porównanie już wygasło' };
+    var o = dzieci.filter(function (f) { return (f.properties || {}).pracowniaPor === 'o'; })[0];
+    if (o) return { ok: true, duplikat: true, gotowe: true, oryginal: { id: o.id, sha256: sha } };
+    pw.setProperty('porZapis', String(teraz));
+    return { ok: true, folder: k.id, nazwa: '0 – oryginał – ' + porNazwa(p.nazwa, 120),
+             wlasciwosci: { pracowniaPor: 'o', porId: cid, porSha: sha, porUtw: String(teraz), porDo: String(kw.porDo) } };
+  }
+  if (rola !== 'wynik') return { ok: false, error: 'nieznana rola pliku' };
+  var prov = String(p.provider || ''), mime = String(p.mime_type || '').toLowerCase().replace('image/jpg', 'image/jpeg');
+  var w = Math.round(Number(p.width) || 0), h = Math.round(Number(p.height) || 0);
+  if (!DOSTAWCY_POR[prov]) return { ok: false, error: 'provider musi być „gemini” albo „chatgpt”' };
+  if (!/^image\/(png|jpeg|webp)$/.test(mime)) return { ok: false, error: 'wynik musi być obrazem PNG, JPEG albo WebP' };
+  if (!(w > 0 && h > 0 && w <= 30000 && h <= 30000)) return { ok: false, error: 'nieprawidłowe wymiary obrazu' };
+  if (sha === kw.porSrc) return { ok: false, error: 'to jest sam oryginał, a nie wynik obróbki' };
+  var dubel = dzieci.filter(function (f) { var x = f.properties || {}; return x.pracowniaPor === 'w' && x.porProv === prov && x.porSha === sha && Number(x.porDo) > teraz; })[0];
+  if (dubel) return { ok: true, duplikat: true, gotowe: true, wariant: porRekord(dubel, k) };
+  var doKiedy = teraz + GODZINY_POR * 3600000;
+  pw.setProperty('porZapis', String(teraz));
+  terminPor(doKiedy, false);
+  return { ok: true, folder: k.id, nazwa: (prov === 'gemini' ? 'A – Gemini – ' : 'B – ChatGPT – ') + porNazwa(p.nazwa, 120),
+           wlasciwosci: { pracowniaPor: 'w', porId: cid, porProv: prov, porSha: sha, porUtw: String(teraz), porDo: String(doKiedy),
+                          porW: String(w), porH: String(h), porMime: mime } };
+}
+
+/* Plik dotarł na Dysk: sprawdzenie sumy SHA-256 (integralność). Zła suma = plik usunięty, Pracownia dostaje błąd. */
+function porKoniec(f) {
+  var w = f.properties || {};
+  if (!w.porSha) { f = plikPor(f.id) || f; w = f.properties || {}; }
+  var sha = porSha(f);
+  if (sha !== w.porSha) {
+    try { porUsunPlik(f.id); } catch (e) {}
+    return { ok: false, error: 'plik dotarł na Dysk uszkodzony (suma SHA-256 się nie zgadza) — wyślij go jeszcze raz' };
+  }
+  if (w.pracowniaWyb === '1') {
+    porOznaczWybor(w.porId, w.porProv);
+    return { ok: true, gotowe: true, por: true, wybrany: { id: f.id, link: linkPodgladu(f), sha256: sha, folder: NAZWA_FOLDERU + '/Odbitki/' + FOLDER_POR_WYB } };
+  }
+  wlasciwosci(f.id, { porOk: '1' });
+  zmianaPor();
+  if (w.pracowniaPor === 'o') return { ok: true, gotowe: true, por: true, oryginal: { id: f.id, sha256: sha } };
+  var k = porKatalog(w.porId);
+  f.properties.porOk = '1';
+  return { ok: true, gotowe: true, por: true, wariant: porRekord(f, k) };
+}
+function plikPor(id) {
+  var r = dysk('get', DRIVE_API + '/' + encodeURIComponent(id) + '?fields=' + encodeURIComponent(POLA_POR));
+  return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null;
+}
+
+/* Lista porównań (Pracownia pyta co 30 s, gdy czeka na wynik). Przy okazji podpisuje wrzucone ręcznie wyniki ChatGPT. */
+function porLista(z) {
+  var teraz = Date.now(), katalogi = porKatalogi(), dzieci = katalogi.length ? porDzieci(katalogi.map(function (k) { return k.id; })) : [];
+  var blokada = LockService.getScriptLock(), mam = blokada.tryLock(10000);
+  try {
+    var out = katalogi.map(function (k) {
+      var moje = dzieci.filter(function (f) { return (f.parents || []).indexOf(k.id) >= 0; });
+      moje = moje.map(function (f) {
+        var w = f.properties || {};
+        if (!w.pracowniaPor && mam) { try { return porRejestruj(f, k, moje); } catch (e) { Logger.log('Porównaj AI — plik ' + f.name + ': ' + e.message); } }
+        if (w.pracowniaPor === 'w' && w.porOk !== '1' && mam && Number(w.porDo) > teraz) {
+          try { if (porSha(f) === w.porSha) { wlasciwosci(f.id, { porOk: '1' }); w.porOk = '1'; } else porUsunPlik(f.id); } catch (e) {}
+        }
+        return f;
+      });
+      return porOpis(k, moje, teraz);
+    }).filter(function (o) { return o.warianty.length || Date.parse(o.wygasa) > teraz; });
+    return { ok: true, teraz: teraz, wersja: WERSJA_SKRYPTU, folder: { link: 'https://drive.google.com/drive/folders/' + porFolder() }, porownania: out };
+  } finally { if (mam) blokada.releaseLock(); }
+}
+
+/* Jedna część pliku porównania (6 MB). Po terminie — odmowa, nawet jeśli plik jeszcze fizycznie jest na Dysku. */
+function porPobierz(z) {
+  var f = plikPor(String(z.id || '')), w = (f && f.properties) || {};
+  if (!f || (w.pracowniaPor !== 'w' && w.pracowniaPor !== 'o')) return { ok: false, error: 'nie ma takiego pliku porównania', wygaslo: true };
+  if (!(Number(w.porDo) > Date.now())) return { ok: false, error: 'ta kopia już wygasła (24 godziny od utworzenia) — jest niedostępna', wygaslo: true };
+  var rozmiar = Number(f.size) || 0, od = Math.max(0, Math.floor(Number(z.od) || 0)), ile = Math.min(CZESC_ZDJECIA, Math.max(1, Math.floor(Number(z.ile) || CZESC_ZDJECIA)));
+  if (od >= rozmiar) return { ok: true, od: od, rozmiar: rozmiar, dane: '', typ: f.mimeType };
+  var r = UrlFetchApp.fetch(DRIVE_API + '/' + encodeURIComponent(f.id) + '?alt=media', {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), Range: 'bytes=' + od + '-' + Math.min(rozmiar - 1, od + ile - 1) }, muteHttpExceptions: true });
+  var kod = r.getResponseCode();
+  if (kod !== 206 && kod !== 200) return { ok: false, error: 'Dysk nie oddał pliku (' + kod + ')' };
+  var b = r.getContent();
+  if (kod === 200 && (od > 0 || b.length > ile)) b = b.slice(od, od + ile);
+  return { ok: true, od: od, rozmiar: rozmiar, typ: f.mimeType, sha256: w.porSha, dane: Utilities.base64Encode(b) };
+}
+
+/* Wybrany wynik: KOPIA do „Odbitki/Wybrane z Porównaj AI” (niezależny plik, nie link), ze sprawdzeniem sumy SHA-256. */
+function porZachowaj(z) {
+  var f = plikPor(String(z.id || '')), w = (f && f.properties) || {};
+  if (!f || w.pracowniaPor !== 'w') return { ok: false, error: 'nie ma takiego wyniku na Dysku' };
+  if (!(Number(w.porDo) > Date.now())) return { ok: false, error: 'kopia do porównania już wygasła — Pracownia wyśle wybrany plik ze swojej pamięci', wygaslo: true };
+  var cel = porFolderWyb(), sciezkaW = NAZWA_FOLDERU + '/Odbitki/' + FOLDER_POR_WYB;
+  var juz = porListaDysku("'" + cel + "' in parents and properties has { key='porSha' and value='" + w.porSha + "' } and trashed=false", POLA_POR);
+  var kopia = juz[0];
+  if (!kopia) {
+    var r = dysk('post', DRIVE_API + '/' + encodeURIComponent(f.id) + '/copy?fields=' + encodeURIComponent(POLA_POR), {
+      name: porNazwa(z.nazwa || f.name.replace(/^[AB] – (Gemini|ChatGPT) – /, ''), 150), parents: [cel],
+      description: 'Wybrany w Porównaj AI (' + (DOSTAWCY_POR[w.porProv] || w.porProv) + '), ' + kiedyPL(Date.now()) + '. comparison_id: ' + w.porId,
+      properties: { pracowniaWyb: '1', porId: w.porId, porProv: w.porProv, porSha: w.porSha, porMime: w.porMime || f.mimeType,
+                    porW: w.porW || null, porH: w.porH || null, pracowniaPor: null, porUtw: null, porDo: null, porOk: null, porRecznie: null }
+    });
+    if (r.getResponseCode() !== 200) return { ok: false, error: 'Dysk nie skopiował pliku (' + r.getResponseCode() + ')' };
+    kopia = JSON.parse(r.getContentText());
+    if ((kopia.properties || {}).pracowniaPor) wlasciwosci(kopia.id, { pracowniaPor: null, porUtw: null, porDo: null, porOk: null });
+  }
+  var sha = porSha(kopia);
+  if (sha !== w.porSha) { if (!juz.length) try { porUsunPlik(kopia.id); } catch (e) {} return { ok: false, error: 'kopia na Dysku ma inną sumę SHA-256 — nie zachowano' }; }
+  porOznaczWybor(w.porId, w.porProv);
+  return { ok: true, wybrany: { id: kopia.id, link: linkPodgladu(kopia), sha256: sha, folder: sciezkaW } };
+}
+
+/* Folder porównania pamięta, które wyniki wybrano (do wiadomości o usunięciu), np. „chatgpt” albo „chatgpt,gemini”. */
+function porOznaczWybor(cid, prov) {
+  try {
+    var k = porKatalog(cid); if (!k) return;
+    var byly = String((k.properties || {}).porWyb || '').split(',').filter(Boolean);
+    if (byly.indexOf(prov) < 0) byly.push(prov);
+    wlasciwosci(k.id, { porWyb: byly.join(',') });
+  } catch (e) {}
+}
+
+/* Usuń porównanie teraz (na Twoje polecenie) — folder i wszystko w nim, na stałe. Wybrane kopie zostają. */
+function porUsun(z) {
+  var cid = String(z.comparison_id || '');
+  if (!/^cmp-[0-9a-f]{24}$/.test(cid)) return { ok: false, error: 'nieprawidłowy comparison_id' };
+  var k = porKatalog(cid);
+  if (k) porUsunPlik(k.id);
+  zmianaPor();
+  return { ok: true, usunieto: !!k };
+}
+
+/* Sprzątanie (z wyzwalacza co 15 minut): usuwa na stałe kopie po terminie i puste foldery porównań.
+   Dysk pytany tylko wtedy, gdy coś ma termin, był niedawno zapis albo żyje jakieś porównanie (wtedy co godzinę,
+   żeby zauważyć wyniki wrzucone ręcznie przy zamkniętej Pracowni); poza tym raz na dobę. */
+function sprzataniePor(wymus) {
+  var pw = PropertiesService.getScriptProperties(), t0 = Date.now();
+  if (wymus !== true) {
+    var tp = Number(pw.getProperty('terminPor')) || 0, zap = Number(pw.getProperty('porZapis')) || 0, pel = Number(pw.getProperty('pelnePor')) || 0;
+    if ((!tp || t0 < tp) && t0 - zap > 2 * 3600000 && t0 - pel < 24 * 3600000) return;
+  }
+  var blokada = LockService.getScriptLock();
+  if (!blokada.tryLock(5000)) return;
+  try {
+    pw.setProperty('pelnePor', String(t0));
+    var teraz = Date.now(), katalogi = porKatalogi(), nastepny = 0, usuniete = [];
+    var dzieci = katalogi.length ? porDzieci(katalogi.map(function (k) { return k.id; })) : [];
+    katalogi.forEach(function (k) {
+      var kw = k.properties || {}, moje = dzieci.filter(function (f) { return (f.parents || []).indexOf(k.id) >= 0; }), zyje = 0, wpis = { nazwa: porZadanie(k).nazwa || k.name, pliki: [], wybrano: kw.porWyb || '', test: kw.porTest === '1' };
+      moje.forEach(function (f) {
+        try {
+          var w = f.properties || {};
+          if (!w.pracowniaPor) { f = porRejestruj(f, k, moje); w = f.properties || {}; }
+          var doKiedy = Number(w.porDo) || ((Date.parse(f.createdTime) || teraz) + GODZINY_POR * 3600000);
+          if (teraz >= doKiedy) { porUsunPlik(f.id); wpis.pliki.push(w.pracowniaPor === 'w' ? (DOSTAWCY_POR[w.porProv] || 'wynik') : w.pracowniaPor === 'o' ? 'kopia oryginału' : w.pracowniaPor === 'z' ? 'zlecenie' : f.name); return; }
+          zyje++;
+          if (!nastepny || doKiedy < nastepny) nastepny = doKiedy;
+        } catch (e) { Logger.log('Porównaj AI — „' + f.name + '”: ' + ((e && e.message) || e)); zyje++; if (!nastepny || teraz + 3600000 < nastepny) nastepny = teraz + 3600000; }
+      });
+      var kDo = Number(kw.porDo) || 0;
+      if (!zyje && teraz >= kDo) { porUsunPlik(k.id); wpis.folder = true; }
+      else { zyje++; if (kDo > teraz && (!nastepny || kDo < nastepny)) nastepny = kDo; }
+      if (wpis.pliki.length || wpis.folder) usuniete.push(wpis);
+      if (zyje && (!nastepny || teraz + 3600000 < nastepny)) nastepny = teraz + 3600000;   // żyje porównanie: zajrzyj za godzinę (ręcznie wrzucone wyniki)
+    });
+    terminPor(nastepny, true);
+    if (usuniete.length) zmianaPor();
+    var doMaila = usuniete.filter(function (x) { return !x.test && x.pliki.length; });
+    if (doMaila.length) mailPor(doMaila);
+  } finally {
+    blokada.releaseLock();
+  }
+}
+
+function mailPor(lista) {
+  var n = lista.length, slowo = n === 1 ? 'porównanie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'porównania' : 'porównań';
+  var wiersze = lista.map(function (x) {
+    return '• ' + x.nazwa + ': usunięto ' + x.pliki.join(', ') + (x.folder ? ' (folder też)' : '') + '. ' +
+      (x.wybrano ? (x.wybrano.indexOf(',') > 0 ? 'Wybrane wyniki (' : 'Wybrany wynik (') + x.wybrano.split(',').map(function (d) { return DOSTAWCY_POR[d] || d; }).join(', ') +
+        (x.wybrano.indexOf(',') > 0 ? ') zostają' : ') zostaje') + ' w Odbitkach i w folderze „Odbitki/' + FOLDER_POR_WYB + '”.' : 'Nic nie wybrano — kopie wygasły bez wyboru.');
+  });
+  try {
+    MailApp.sendEmail({ to: adresMail(), name: 'Pracownia Fotoksiążki',
+      subject: 'Porównaj AI: usunięto kopie tymczasowe (' + n + ' ' + slowo + ')',
+      body: 'Skrypt Pracowni usunął z Twojego Dysku Google na stałe kopie do porównania, którym minęło 24 godziny (' + kiedyPL(Date.now()) + '):\n\n' +
+            wiersze.join('\n') + '\n\nOryginały zdjęć, wybrane wyniki i gotowe PDF nie zostały ruszone.' });
+  } catch (e) { Logger.log('Porównaj AI — wiadomość nie wyszła: ' + ((e && e.message) || e)); }
 }
 
 function wynik(o) {

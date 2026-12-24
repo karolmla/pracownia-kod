@@ -1,8 +1,8 @@
 {
-  "wersja": 6,
-  "opis": "link w „Gotowych plikach” ważny 7 dni (zamiast 24 godzin), potem plik sam znika z Dysku; mniej zapytań do Dysku.",
+  "wersja": 7,
+  "opis": "„Porównaj AI”: ta sama odbitka z Gemini i z ChatGPT w jednym folderze na Dysku („Pracownia Fotoksiążki/Porównaj AI”); kopie do porównania znikają same na stałe 24 godziny po utworzeniu, a wybrany wynik zostaje w „Odbitki/Wybrane z Porównaj AI”.",
   "skrypt": "Dysk_Google_skrypt.gs",
   "manifest": "appsscript.json",
-  "sha256Skrypt": "98cbe58eeebc5c639ba031494a5902e965d837811c51c7d39d88d6d574f9974a",
+  "sha256Skrypt": "ab26d50a251892523f1752e8a81c9433c69c6328f0784db765f258f8b76a02c6",
   "sha256Manifest": "349b03d999674ebfec695b20a9ebe8fa5a913b5dc9113194fd7e90a549c83397"
 }
