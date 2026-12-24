@@ -255,8 +255,8 @@
     <div class="step-head"><span class="frame-no">04</span><h2>Jak oddać wynik z ChatGPT</h2></div>
     <div class="how">
       <section><h3>Najprościej: przez folder</h3><ol>
-        <li>W ChatGPT dołącz z Dysku Google oryginał i zlecenie z folderu porównania (albo dotknij „Zlecenie dla ChatGPT” i skopiuj polecenie).</li>
-        <li>Gotowy obraz zapisz w tym samym folderze: w ChatGPT „Udostępnij” → „Dysk” → folder porównania.</li>
+        <li>Najprościej: w ChatGPT otwórz projekt <b>„Pracownia – ChatGPT”</b> i napisz <b>Zrób zlecenia</b>. ChatGPT sam znajdzie zlecenia na Dysku, zrobi obrazy i zapisze je tutaj — jedno po drugim, bez pytań.</li>
+        <li>Ręcznie: w ChatGPT dołącz z Dysku Google oryginał i zlecenie z folderu porównania (albo dotknij „Zlecenie dla ChatGPT” i skopiuj polecenie). Gotowy obraz zapisz w tym samym folderze.</li>
         <li>Pracownia sama ułoży go obok wyniku Gemini — sprawdza folder co 30 sekund, gdy ta zakładka jest otwarta.</li></ol></section>
       <section><h3>Przyciskiem</h3><ol>
         <li>Zapisz obraz z ChatGPT w telefonie (trafi też do Zdjęć Google).</li>
@@ -473,8 +473,8 @@ function zlecenie(cid){
     V.zlecenieCid=cid;
     $('zMeta').textContent=z.nazwa+(z.format?' · '+z.format:'');
     $('zKroki').innerHTML=(z.dysk?[
-      'W ChatGPT dołącz <b>z Dysku Google</b> plik „0 – oryginał – …” i „1 – zlecenie dla ChatGPT.txt” z folderu niżej — ChatGPT przeczyta polecenie z pliku. (Możesz też dołączyć to samo zdjęcie z telefonu i wkleić polecenie.)',
-      'Poproś o jeden obraz. Gotowy zapisz w <b>tym samym folderze</b>: „Udostępnij” → „Dysk” → folder porównania.',
+      'Najprościej: w ChatGPT otwórz projekt <b>„Pracownia – ChatGPT”</b> i napisz <b>Zrób zlecenia</b> — zrobi wszystkie czekające porównania i zapisze wyniki tutaj.',
+      'Ręcznie: w ChatGPT dołącz <b>z Dysku Google</b> plik „0 – oryginał – …” i „1 – zlecenie dla ChatGPT.txt” z folderu niżej (albo to samo zdjęcie z telefonu i polecenie niżej). Gotowy obraz zapisz w <b>tym samym folderze</b>.',
       'Pracownia sama ułoży go obok wyniku Gemini. Albo dotknij „Dodaj wynik ChatGPT”.']:[
       'W ChatGPT dołącz to samo zdjęcie z telefonu i wklej polecenie niżej.',
       'Gotowy obraz zapisz w telefonie, potem tutaj dotknij „Dodaj wynik ChatGPT”.']).map(function(t){return '<li>'+t+'</li>';}).join('');

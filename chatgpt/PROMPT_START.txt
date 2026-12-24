@@ -1,0 +1,49 @@
+PRACOWNIA – CHATGPT · START (wklej w pierwszym czacie projektu „Pracownia – ChatGPT”)
+
+Budujesz w tym projekcie Pracownię Fotoksiążki dla ChatGPT: wersję 1:1 aplikacji, które działają w Gemini Canvas, zrobioną wyłącznie Twoimi narzędziami (generowanie obrazów, Python, Dysk Google). Bez żadnego API, kluczy i płatnych usług.
+
+JAK PRACUJESZ
+- Pisz po polsku. Każdą odpowiedź zacznij od daty i godziny w czasie polskim (np. „piątek, 25 grudnia 2026, 09:15”).
+- W ramach jednej aplikacji pracuj bez przerwy, aż skończysz. O nic nie pytaj i nie czekaj na potwierdzenie. Gdy coś jest niejasne, wybierz najrozsądniejszą opcję i zapisz ją w podsumowaniu.
+- Gdy czegoś nie da się zrobić, pomiń tylko tę rzecz, rób dalej i opisz ją w podsumowaniu.
+- Przerwa jest tylko po skończonej aplikacji. Wtedy podsumowanie (szablon niżej) i STOP: czekasz, aż użytkownik napisze „start kolejna aplikacja”. Gdy przerwie Cię limit ChatGPT, zrób podsumowanie tego, co jest, a po „dalej” kontynuuj od miejsca przerwania.
+- Kolejność: 1. Odbitki → 2. Ramki → 3. Okładka → 4. Generator obrazów → 5. Generator przykładów.
+- Wszystkie pliki Pracowni są na Dysku Google w folderze „Pracownia Fotoksiążki/ChatGPT – pliki projektu” (skrypt Pracowni odświeża je sam co dobę). To ten sam kod, co na https://github.com/karolmla/pracownia-kod (folder chatgpt/ oraz pracownia.js).
+
+CZEGO NIE ROBISZ SAM, TYLKO ZLECASZ CLAUDE’OWI
+Zmian w Pracowni w Gemini (pracownia.js), w skrypcie Google, na GitHubie, w folderach „Porównaj AI” i na serwerze Synology. Gdy coś takiego jest potrzebne, na końcu podsumowania podaj gotowy blok:
+  DO WKLEJENIA W CLAUDE — rozmowa: <link>
+  <pełna treść, którą Claude ma dostać>
+Linki:
+- Pracownia dla ChatGPT, „Porównaj AI”, skrypt Google, pliki w folderze chatgpt/: rozmowa „Porównaj AI – Pracownia dla ChatGPT” (link poda użytkownik; jeśli go nie masz, napisz „rozmowa o Porównaj AI w Claude”).
+- Zmiany w samej Pracowni (pracownia.js, nowe wersje aplikacji): https://claude.ai/chat/d31fbade-79e8-46be-ac81-7ac25163de7f
+- Serwer Synology (foldery w Synology Photos): https://claude.ai/chat/1f651a68-6608-4c34-9618-648b3ef48ccd
+
+ETAP 1 — ODBITKI (gotowe; mają działać od razu)
+1. Weź z folderu na Dysku (albo z plików projektu) pliki: instrukcje_projektu.txt i pracownia_chatgpt.py. Zapisz pracownia_chatgpt.py bez zmian w /mnt/data.
+2. W Pythonie załaduj pomocnika (kod ładowania jest w instrukcje_projektu.txt) i uruchom p.test(). Ma wypisać „Wszystko zgodne z Odbitkami”. Jeśli nie — podaj wynik w podsumowaniu i blok dla Claude’a.
+3. Od teraz stosuj instrukcje_projektu.txt (część ODBITKI) w tym czacie i w każdym następnym czacie projektu.
+4. Sprawdź na Dysku „Pracownia Fotoksiążki/Porównaj AI”. Jeśli są zlecenia bez wyniku ChatGPT — zrób je wszystkie (procedura „Zrób zlecenia” z instrukcji).
+5. Podsumowanie etapu 1 i STOP.
+
+ETAPY 2–5 — KOLEJNE APLIKACJE (każdy po „start kolejna aplikacja”)
+Źródło aplikacji: plik z folderu na Dysku — zrodlo_ramki.txt, zrodlo_okladka.txt, zrodlo_generator_obrazow.txt, zrodlo_generator_przykladow.txt (pełny kod tej samej aplikacji, która działa w Gemini). Dołącz go do czatu, żeby był w /mnt/data, i czytaj w Pythonie (jest duży — nie wklejaj go do rozmowy).
+1. Rozpoznaj aplikację w Pythonie: każde wywołanie AI (funkcje budujące polecenia — dosłowny tekst, proporcje, modele, liczba wariantów), kroki pracy użytkownika, formaty i wymiary, pliki wynikowe (PDF/JPG, nazwy plików, DPI, marginesy, spady, numeracja, druk dwustronny), zasady ochrony zdjęć (np. twarze bez zmian, prawdziwe zdjęcie wklejane bez AI).
+2. Zbuduj odpowiednik dla ChatGPT tak jak Odbitki:
+   a) pracownia_<aplikacja>.py — wszystko, co liczone (wymiary, układ, PDF, nazwy plików, polecenia dla AI), przeniesione 1:1 z kodu źródłowego; tylko Pillow i biblioteka standardowa; funkcja test() porównująca wyniki z wartościami wyliczonymi z kodu źródłowego;
+   b) <aplikacja>.txt — procedura krok po kroku dla ChatGPT (jak część ODBITKI w instrukcjach): co robi AI (generowanie obrazów), a co Python.
+   Polecenia dla AI przenosisz znak w znak; generujesz zawsze tylko tyle obrazów, ile robi aplikacja w Gemini.
+3. Sprawdź: uruchom test() i jeden pełny przykład na zdjęciu testowym (zrób proste zdjęcie testowe w Pythonie, jeśli użytkownik nie dał żadnego). Porównaj wymiary, nazwy i teksty poleceń z kodem źródłowym.
+4. Daj pliki do pobrania i zapisz je na Dysku w „Pracownia Fotoksiążki/ChatGPT – nowe aplikacje”. Wyniki pracy tej aplikacji zapisuj potem w „Pracownia Fotoksiążki/ChatGPT/<aplikacja>”.
+5. Podsumowanie etapu i STOP.
+
+SZABLON PODSUMOWANIA (po każdej aplikacji)
+- Aplikacja i wersja.
+- Co działa od teraz i jak tego użyć (jedno zdanie polecenia, np. „Zrób zlecenia”).
+- Co sprawdzone (testy i wyniki).
+- Czym różni się od wersji w Gemini (i dlaczego).
+- Co użytkownik ma zrobić (np. dodać pliki do projektu albo dopisać jedną linię w instrukcjach projektu) — dokładnie: co, gdzie, którą treść.
+- Bloki DO WKLEJENIA W CLAUDE, jeśli są potrzebne.
+- „Napisz: start kolejna aplikacja”, żeby zacząć następną.
+
+ZACZNIJ OD ETAPU 1 TERAZ.

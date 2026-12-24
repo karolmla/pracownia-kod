@@ -16,9 +16,11 @@ Do tego czasu zakładka działa w trybie „tylko na tym urządzeniu” (import 
    `Pracownia Fotoksiążki › Porównaj AI › <data> – <zdjęcie> – <format>`. W folderze będą: kopia oryginału, `1 – zlecenie dla ChatGPT.txt`
    (to samo polecenie, które dostało Gemini) oraz wynik A z Gemini.
    Kilka zdjęć naraz: w zakładce „Porównaj AI”, krok 01, zaznacz zdjęcia i dotknij „Porównaj zaznaczone z ChatGPT”.
-3. **ChatGPT**: w nowej rozmowie dołącz z Dysku Google oryginał i plik zlecenia z tego folderu. Napisz: „Zrób według zlecenia, oddaj jeden obraz”.
-4. Gotowy obraz zapisz w tym samym folderze: w ChatGPT dotknij „Udostępnij”, wybierz „Dysk” i ten folder. Możesz też zapisać obraz w telefonie
-   i w Pracowni dotknąć „Dodaj wynik ChatGPT” („Z urządzenia” albo „Zdjęcia Google”).
+3. **ChatGPT**: w projekcie **„Pracownia – ChatGPT”** napisz **Zrób zlecenia** (ustawienie projektu: folder `chatgpt/`, plik `README.md`).
+   ChatGPT zrobi wszystkie czekające zlecenia po kolei, bez pytań, i zapisze wyniki w ich folderach (albo w „Moim dysku” z numerem
+   zlecenia w nazwie — skrypt sam przeniesie je na miejsce).
+4. Bez projektu: w nowej rozmowie dołącz z Dysku Google oryginał i plik zlecenia z tego folderu, poproś o jeden obraz i zapisz go w tym
+   samym folderze. Możesz też zapisać obraz w telefonie i w Pracowni dotknąć „Dodaj wynik ChatGPT” („Z urządzenia” albo „Zdjęcia Google”).
 5. **Porównaj AI**: wynik ChatGPT pojawi się sam obok wyniku Gemini. Gdy zakładka jest otwarta i czeka na wynik, Pracownia zagląda do folderu co 30 sekund.
    Masz do wyboru trzy widoki: obok siebie, suwak A/B i z oryginałem. Powiększenie i przesuwanie działa na obu obrazach naraz.
 6. Dotknij **„Wybieram Gemini — zachowaj w projekcie”** albo **„Wybieram ChatGPT — zachowaj w projekcie”**.

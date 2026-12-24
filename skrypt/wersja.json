@@ -1,8 +1,8 @@
 {
-  "wersja": 7,
-  "opis": "„Porównaj AI”: ta sama odbitka z Gemini i z ChatGPT w jednym folderze na Dysku („Pracownia Fotoksiążki/Porównaj AI”); kopie do porównania znikają same na stałe 24 godziny po utworzeniu, a wybrany wynik zostaje w „Odbitki/Wybrane z Porównaj AI”.",
+  "wersja": 8,
+  "opis": "Pracownia dla ChatGPT: wyniki ChatGPT zapisane gdziekolwiek na Dysku (z numerem zlecenia w nazwie) same trafiają do właściwego porównania; skrypt co dobę kopiuje pliki projektu „Pracownia – ChatGPT” i kod aplikacji do folderu „Pracownia Fotoksiążki/ChatGPT – pliki projektu”.",
   "skrypt": "Dysk_Google_skrypt.gs",
   "manifest": "appsscript.json",
-  "sha256Skrypt": "ab26d50a251892523f1752e8a81c9433c69c6328f0784db765f258f8b76a02c6",
+  "sha256Skrypt": "cc70fa28a0bdca4e49a6ca94d8aa04231d4b9cce9fb29054fc439bbe4122a021",
   "sha256Manifest": "349b03d999674ebfec695b20a9ebe8fa5a913b5dc9113194fd7e90a549c83397"
 }

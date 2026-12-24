@@ -19,7 +19,7 @@
 
 var NAZWA_FOLDERU = 'Pracownia Fotoksiążki';
 var KOD_DOSTEPU = '__KOD_DOSTEPU__';   // ten sam kod jest w starterze (var DYSK=…); możesz go zmienić
-var WERSJA_SKRYPTU = 7;
+var WERSJA_SKRYPTU = 8;
 var MAKS_ROZMIAR = 2 * 1024 * 1024 * 1024;   // największy plik: 2 GB
 var ADRES_SESJI = /^https:\/\/([a-z0-9-]+\.)*googleapis\.com\/upload\/drive\/v3\/files\?/;   // tylko wysyłka na Dysk Google
 var NAZWA_PODFOLDERU = /^[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż ._-]{1,40}$/;
@@ -760,7 +760,7 @@ function aktualizacja() {
     }
     var info = JSON.parse(pobierzZGithuba('wersja.json'));
     var nowa = Number(info.wersja) || 0;
-    if (nowa <= WERSJA_SKRYPTU) { p.deleteProperty('aktBlad'); return 'aktualna ' + WERSJA_SKRYPTU; }
+    if (nowa <= WERSJA_SKRYPTU) { p.deleteProperty('aktBlad'); kopieChatGPT(true); return 'aktualna ' + WERSJA_SKRYPTU; }
     var szablon = pobierzZGithuba(info.skrypt || 'Dysk_Google_skrypt.gs'), manifest = pobierzZGithuba(info.manifest || 'appsscript.json');
     if (sha256(szablon) !== info.sha256Skrypt || sha256(manifest) !== info.sha256Manifest)
       throw new Error('suma kontrolna nowego kodu się nie zgadza — spróbuję jutro');
@@ -806,6 +806,64 @@ function aktualizacja() {
 
 function mailAktualizacji(temat, tresc) {
   try { MailApp.sendEmail({ to: adresMail(), name: 'Pracownia Fotoksiążki', subject: temat, body: tresc }); } catch (e) { Logger.log('Wiadomość nie wyszła: ' + ((e && e.message) || e)); }
+}
+
+/* ===================== Pliki dla projektu ChatGPT (od wersji 8) =====================
+   Folder „Pracownia Fotoksiążki/ChatGPT – pliki projektu” na Dysku: instrukcje i pomocnik z GitHuba (chatgpt/)
+   oraz kod źródłowy każdej aplikacji wyjęty z pracownia.js. Skrypt odświeża je sam raz na dobę (o 4:00 albo przy
+   pierwszym użyciu Pracowni po dobie). Pliki zachowują ten sam identyfikator na Dysku, więc podpięte w projekcie
+   ChatGPT zawsze mają najnowszą treść. Wiadomość e-mail tylko wtedy, gdy coś się zmieniło. */
+var FOLDER_GPT = 'ChatGPT – pliki projektu';
+var GITHUB_REPO = 'https://raw.githubusercontent.com/karolmla/pracownia-kod/main/';
+function kopieChatGPT(zTriggera) {
+  var p = PropertiesService.getScriptProperties(), teraz = Date.now(), ost = Number(p.getProperty('gptKopie')) || 0;
+  if (!zTriggera && teraz - ost < 20 * 3600000) return 'świeże';
+  p.setProperty('gptKopie', String(teraz));
+  try {
+    var pobierz = function (sciezka) {
+      var r = UrlFetchApp.fetch(GITHUB_REPO + sciezka + '?t=' + teraz, { muteHttpExceptions: true, followRedirects: true });
+      if (r.getResponseCode() !== 200) throw new Error('GitHub nie podał pliku ' + sciezka + ' (' + r.getResponseCode() + ')');
+      return r.getContentText('UTF-8');
+    };
+    var lista = JSON.parse(pobierz('chatgpt/pliki.json')), cel = znajdz(p, 'folder:' + FOLDER_GPT, folder(), FOLDER_GPT), zmienione = [], kod = null;
+    (lista.pliki || []).forEach(function (f) {
+      var tresc = pobierz(f.sciezka);
+      if (f.sha256 && sha256(tresc) !== f.sha256) throw new Error('suma kontrolna pliku ' + f.nazwa + ' się nie zgadza');
+      if (zapiszGpt(p, cel, f.nazwa, tresc, f.typ)) zmienione.push(f.nazwa);
+    });
+    (lista.zrodla || []).forEach(function (z) {
+      if (kod === null) kod = pobierz('pracownia.js').split('\n');
+      var poczatek = '"' + z.klucz + '": ', linia = kod.filter(function (l) { return l.indexOf(poczatek) === 0; })[0];
+      if (!linia) { Logger.log('ChatGPT — brak aplikacji ' + z.klucz + ' w pracownia.js'); return; }
+      var html = JSON.parse(linia.slice(poczatek.length).replace(/,\s*$/, ''));
+      if (zapiszGpt(p, cel, z.nazwa, html, 'text/plain')) zmienione.push(z.nazwa);
+    });
+    if (zmienione.length) {
+      mailAktualizacji('Pracownia: pliki dla ChatGPT zaktualizowane',
+        'W folderze „' + NAZWA_FOLDERU + '/' + FOLDER_GPT + '” na Dysku Google są nowe wersje:\n• ' + zmienione.join('\n• ') +
+        '\n\nJeśli te pliki są podpięte w projekcie „Pracownia – ChatGPT”, ChatGPT od razu widzi nową treść — niczego nie musisz robić.' +
+        '\nFolder: https://drive.google.com/drive/folders/' + cel);
+    }
+    return zmienione.length ? 'zmienione: ' + zmienione.join(', ') : 'bez zmian';
+  } catch (e) {
+    Logger.log('Pliki dla ChatGPT: ' + ((e && e.message) || e));
+    return 'błąd: ' + ((e && e.message) || e);
+  }
+}
+/* Zapis jednego pliku: ten sam plik na Dysku (aktualizacja treści), nowy tylko za pierwszym razem. true = treść się zmieniła. */
+function zapiszGpt(p, cel, nazwa, tresc, typ) {
+  var klucz = 'gpt:' + nazwa, zapis = JSON.parse(p.getProperty(klucz) || '{}'), sumka = sha256(tresc), plik = null;
+  if (zapis.id) { try { plik = DriveApp.getFileById(zapis.id); if (plik.isTrashed()) plik = null; } catch (e) { plik = null; } }
+  if (!plik) {   // plik o tej nazwie już jest w folderze (np. wgrany ręcznie) — ten sam, bez dubla
+    var it = DriveApp.getFolderById(cel).getFilesByName(nazwa);
+    while (it.hasNext() && !plik) { var f = it.next(); if (!f.isTrashed()) plik = f; }
+    if (plik && plik.getBlob().getDataAsString('UTF-8') === tresc) { p.setProperty(klucz, JSON.stringify({ id: plik.getId(), sha: sumka })); return false; }
+  }
+  if (plik && zapis.sha === sumka) return false;
+  if (plik) plik.setContent(tresc);
+  else plik = DriveApp.getFolderById(cel).createFile(nazwa, tresc, typ || 'text/plain');
+  p.setProperty(klucz, JSON.stringify({ id: plik.getId(), sha: sumka }));
+  return true;
 }
 
 function wyzwalaczAktualizacji() {
@@ -996,19 +1054,65 @@ function porNowe(z) {
   return { ok: true, porownanie: porOpis(k, [], teraz) };
 }
 
+/* Nazwa pliku z wynikiem ChatGPT: po numerze cmp-… skrypt znajdzie go nawet zapisany poza folderem porównania. */
+function porNazwaWyniku(nazwa, cid) {
+  return 'B – ChatGPT – ' + porNazwa(String(nazwa || '').replace(/\.(jpe?g|png|webp|heic|heif|gif|bmp|tiff?)$/i, ''), 90) + ' – ' + cid + '.png';
+}
 function porZlecenieTxt(zad, doKiedy) {
   var s = zad.settings || {}, pol = typeof s.polecenie === 'string' ? s.polecenie : JSON.stringify(s, null, 2);
   return 'ZLECENIE DLA CHATGPT — Porównaj AI (Pracownia Fotoksiążki)\n' +
     'Zdjęcie: ' + zad.nazwa + (zad.format ? ' · format: ' + zad.format : '') + '\n\n' +
-    'Co zrobić:\n' +
+    'Najprościej: w ChatGPT otwórz projekt „Pracownia – ChatGPT” i napisz: Zrób zlecenia\n' +
+    '(ChatGPT sam znajdzie to zlecenie na Dysku, zrobi obraz i zapisze go tutaj).\n\n' +
+    'Ręcznie:\n' +
     '1. Dołącz w ChatGPT plik „0 – oryginał – …” z tego folderu (albo to samo zdjęcie z telefonu).\n' +
     '2. Wykonaj polecenie poniżej (to samo, które dostało Gemini) i oddaj JEDEN obraz.\n' +
-    '3. Zapisz obraz w TYM folderze na Dysku Google (w ChatGPT: Udostępnij → Dysk → ten folder) albo dodaj go w Pracowni\n' +
-    '   przyciskiem „Dodaj wynik ChatGPT”. Pracownia sama ułoży go obok wyniku Gemini.\n\n' +
+    '3. Zapisz obraz w TYM folderze na Dysku Google albo dodaj go w Pracowni przyciskiem „Dodaj wynik ChatGPT”.\n' +
+    '   Pracownia sama ułoży go obok wyniku Gemini.\n\n' +
+    'Nazwa pliku z wynikiem: ' + porNazwaWyniku(zad.nazwa, zad.comparison_id) + '\n' +
+    '(z tą nazwą wynik znajdzie się sam, nawet zapisany w innym miejscu na Dysku).\n\n' +
     'Wszystko w tym folderze zniknie samo: ' + kiedyPL(doKiedy) + ' (24 godziny od utworzenia porównania).\n' +
     'Wybrany wynik zostaje w projekcie Odbitek i w folderze „Odbitki/Wybrane z Porównaj AI”.\n\n' +
     '==== POLECENIE ====\n' + pol + '\n==== KONIEC POLECENIA ====\n\n' +
     'Dane techniczne (comparison-v1, nie zmieniaj):\n' + JSON.stringify(zad) + '\n';
+}
+
+/* Wynik ChatGPT zapisany poza folderem porównania (np. w „Moim dysku”): rozpoznany po numerze cmp-… w nazwie
+   albo po nazwie „B – ChatGPT – <to samo zdjęcie>” (gdy pasuje do jednego zlecenia) i przenoszony do właściwego folderu.
+   Dysk jest pytany tylko wtedy, gdy jakieś porównanie wciąż czeka na wynik ChatGPT. */
+function porRdzen(s) {
+  return String(s || '').replace(/\.(jpe?g|png|webp|heic|heif|gif|bmp|tiff?)$/i, '').replace(/[\u0000-\u001f\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function porZablakane(katalogi, dzieci, teraz) {
+  var czeka = katalogi.filter(function (k) {
+    if (!(Number((k.properties || {}).porDo) > teraz)) return false;
+    return !dzieci.some(function (f) {
+      var w = f.properties || {};
+      return (f.parents || []).indexOf(k.id) >= 0 && (w.porProv === 'chatgpt' || (!w.pracowniaPor && /^image\//i.test(f.mimeType || '')));
+    });
+  });
+  if (!czeka.length) return 0;
+  var od = new Date(teraz - (GODZINY_POR + 1) * 3600000).toISOString(), ile = 0;
+  var pliki = porListaDysku("name contains 'ChatGPT' and mimeType contains 'image/' and trashed=false and createdTime > '" + od + "'", POLA_POR);
+  pliki.forEach(function (f) {
+    if ((f.properties || {}).pracowniaPor) return;
+    var m = /cmp-[0-9a-f]{24}/.exec(f.name || ''), k = null;
+    if (m) k = czeka.filter(function (x) { return (x.properties || {}).porId === m[0]; })[0] || null;
+    else if (/^B – ChatGPT – /.test(f.name || '')) {
+      var rdzen = porRdzen(f.name.replace(/^B – ChatGPT – /, '')), pasuja = czeka.filter(function (x) { return porRdzen(porZadanie(x).nazwa) === rdzen; });
+      if (pasuja.length === 1) k = pasuja[0];
+    }
+    if (!k || (f.parents || []).indexOf(k.id) >= 0) return;
+    if (!(Date.parse(f.createdTime) >= Number((k.properties || {}).porUtw) - 60000)) return;   // starszy niż zlecenie — nie ten wynik
+    var r = dysk('patch', DRIVE_API + '/' + encodeURIComponent(f.id) + '?addParents=' + encodeURIComponent(k.id) +
+                 '&removeParents=' + encodeURIComponent((f.parents || []).join(',')) + '&fields=' + encodeURIComponent(POLA_POR), {});
+    if (r.getResponseCode() !== 200) { Logger.log('Porównaj AI — nie przeniosłem „' + f.name + '” (' + r.getResponseCode() + ')'); return; }
+    dzieci.push(JSON.parse(r.getContentText()));
+    czeka = czeka.filter(function (x) { return x !== k; });
+    ile++;
+  });
+  if (ile) zmianaPor();
+  return ile;
 }
 
 /* Początek wysyłki pliku porównania (wołane z start). Duplikat = ten sam plik od tego samego dostawcy. */
@@ -1082,9 +1186,11 @@ function plikPor(id) {
 
 /* Lista porównań (Pracownia pyta co 30 s, gdy czeka na wynik). Przy okazji podpisuje wrzucone ręcznie wyniki ChatGPT. */
 function porLista(z) {
+  try { kopieChatGPT(false); } catch (e) {}
   var teraz = Date.now(), katalogi = porKatalogi(), dzieci = katalogi.length ? porDzieci(katalogi.map(function (k) { return k.id; })) : [];
   var blokada = LockService.getScriptLock(), mam = blokada.tryLock(10000);
   try {
+    if (mam) { try { porZablakane(katalogi, dzieci, teraz); } catch (e) { Logger.log('Porównaj AI — szukanie wyników ChatGPT: ' + e.message); } }
     var out = katalogi.map(function (k) {
       var moje = dzieci.filter(function (f) { return (f.parents || []).indexOf(k.id) >= 0; });
       moje = moje.map(function (f) {
@@ -1177,6 +1283,7 @@ function sprzataniePor(wymus) {
     pw.setProperty('pelnePor', String(t0));
     var teraz = Date.now(), katalogi = porKatalogi(), nastepny = 0, usuniete = [];
     var dzieci = katalogi.length ? porDzieci(katalogi.map(function (k) { return k.id; })) : [];
+    try { porZablakane(katalogi, dzieci, teraz); } catch (e) { Logger.log('Porównaj AI — szukanie wyników ChatGPT: ' + e.message); }
     katalogi.forEach(function (k) {
       var kw = k.properties || {}, moje = dzieci.filter(function (f) { return (f.parents || []).indexOf(k.id) >= 0; }), zyje = 0, wpis = { nazwa: porZadanie(k).nazwa || k.name, pliki: [], wybrano: kw.porWyb || '', test: kw.porTest === '1' };
       moje.forEach(function (f) {
