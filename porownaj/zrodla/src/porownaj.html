@@ -80,6 +80,12 @@
   .tile .tx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .tile .tx span{color:var(--ink-soft);}
   .bar-row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:1rem;}
+  .gpt-row{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin:0 0 14px;}
+  .gpt-row small{flex:1 1 220px;color:var(--ink-soft);font-size:.84rem;line-height:1.45;}
+  .gpt-wpisz{flex:1 1 100%;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;font-size:.88rem;color:var(--ink-soft);}
+  .gpt-cmd{font-family:var(--font-mono);font-size:1.02rem;font-weight:600;color:var(--ink);background:var(--white);border:1.5px dashed var(--steel);border-radius:8px;padding:.3rem .7rem;user-select:all;-webkit-user-select:all;white-space:nowrap;}
+  .gpt-sciaga{margin:.6rem 0 0;padding:0;list-style:none;display:grid;gap:.5rem;}
+  .gpt-sciaga li{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;font-size:.9rem;color:var(--ink-soft);}
   details.inne{margin-top:1.3rem;background:var(--white);border:1px solid var(--steel-line);border-radius:var(--radius-md);padding:.2rem 1.1rem;}
   details.inne summary{cursor:pointer;font-weight:600;padding:.8rem 0;}
   .form{display:grid;gap:.8rem;padding:.2rem 0 1rem;}
@@ -230,7 +236,8 @@
   <section class="step" id="krok1">
     <div class="step-head"><span class="frame-no">01</span><h2>Nowe porównanie</h2></div>
     <p class="step-desc">Zdjęcia z Odbitek, które mają już wynik Gemini. Zaznacz i dotknij „Porównaj” — do folderu na Dysku trafi kopia oryginału, wynik Gemini i zlecenie dla ChatGPT z tym samym poleceniem. Możesz też w Odbitkach, przy wyniku, dotknąć „⇆ Porównaj z ChatGPT”.</p>
-    <button class="auto-sw" id="autoSw" type="button" role="switch" aria-checked="true"><span class="knob" aria-hidden="true"></span><span><b>Każde nowe zdjęcie z Odbitek od razu też do ChatGPT</b><small id="autoOpis">Wgrywasz zdjęcie raz — w Odbitkach. Gdy Gemini zrobi wynik, Pracownia sama zakłada porównanie na Dysku, a ChatGPT robi swoją wersję po „Zrób zlecenia” w projekcie „Pracownia – ChatGPT”.</small></span></button>
+    <button class="auto-sw" id="autoSw" type="button" role="switch" aria-checked="true"><span class="knob" aria-hidden="true"></span><span><b>Każde nowe zdjęcie z Odbitek od razu też do ChatGPT</b><small id="autoOpis">Wgrywasz zdjęcie raz — w Odbitkach. Gdy Gemini zrobi wynik, Pracownia sama zakłada porównanie na Dysku, a ChatGPT robi swoją wersję, gdy dotkniesz „Otwórz ChatGPT – zrób zlecenia”.</small></span></button>
+    <div class="gpt-row" id="gptRow"><a class="btn btn-primary" id="gptBtn" href="#" target="_blank" rel="noopener">Otwórz ChatGPT – zrób zlecenia</a><small id="gptOpis">Otwiera projekt „Pracownia – ChatGPT” z wpisanym „Zrób zlecenia” — tam tylko naciśnij Wyślij. ChatGPT zrobi wszystkie czekające zdjęcia i zapisze je obok wyników Gemini.</small><p class="gpt-wpisz">W ChatGPT, w projekcie „Pracownia – ChatGPT”, wpisz dokładnie (gdy tekst nie wpisze się sam):<span class="gpt-cmd" id="gptCmd">Zrób zlecenia</span></p></div>
     <div id="zrodla"></div>
     <details class="inne" id="inne">
       <summary>Inne zdjęcie (spoza Odbitek)</summary>
@@ -261,9 +268,10 @@
     <div class="step-head"><span class="frame-no">04</span><h2>Jak oddać wynik z ChatGPT</h2></div>
     <div class="how">
       <section><h3>Najprościej: przez folder</h3><ol>
-        <li>Najprościej: w ChatGPT otwórz projekt <b>„Pracownia – ChatGPT”</b> i napisz <b>Zrób zlecenia</b>. ChatGPT sam znajdzie zlecenia na Dysku, zrobi obrazy i zapisze je tutaj — jedno po drugim, bez pytań.</li>
+        <li>Najprościej: dotknij <b>„Otwórz ChatGPT – zrób zlecenia”</b> (u góry) i w ChatGPT naciśnij Wyślij — otworzy się projekt „Pracownia – ChatGPT” z wpisanym „Zrób zlecenia”. ChatGPT sam znajdzie zlecenia na Dysku, zrobi obrazy i zapisze je tutaj — jedno po drugim, bez pytań.</li>
         <li>Ręcznie: w ChatGPT dołącz z Dysku Google oryginał i zlecenie z folderu porównania (albo dotknij „Zlecenie dla ChatGPT” i skopiuj polecenie). Gotowy obraz zapisz w tym samym folderze.</li>
         <li>Pracownia sama ułoży go obok wyniku Gemini — sprawdza folder co 30 sekund, gdy ta zakładka jest otwarta.</li></ol></section>
+      <section><h3>Co wpisać w ChatGPT</h3><p>Zawsze w projekcie <b>„Pracownia – ChatGPT”</b>, dokładnie tak:</p><ul class="gpt-sciaga" id="gptSciaga"><li><span class="gpt-cmd">Zrób zlecenia</span> ChatGPT robi wszystkie zdjęcia czekające tutaj, w „Porównaj AI”.</li><li><span class="gpt-cmd">Odbitki 10x15</span> z dołączonymi zdjęciami — odbitki zrobione tylko w ChatGPT (inny format: wpisz go zamiast 10x15).</li><li><span class="gpt-cmd">start kolejna aplikacja</span> w rozmowie „Odczytanie promptu i odbitki” — ChatGPT dorabia u siebie następną aplikację Pracowni (Ramki, Okładka…).</li></ul></section>
       <section><h3>Przyciskiem</h3><ol>
         <li>Zapisz obraz z ChatGPT w telefonie (trafi też do Zdjęć Google).</li>
         <li>Przy porównaniu dotknij „Dodaj wynik ChatGPT” i wybierz „Z urządzenia” albo „Zdjęcia Google”.</li></ol>
@@ -300,7 +308,7 @@
     <ol id="zKroki"></ol>
     <label class="meta" for="zTekst">Polecenie — to samo, które dostało Gemini:</label>
     <textarea id="zTekst" readonly></textarea>
-    <div class="bar-row"><button class="btn btn-primary btn-small" id="zKopiuj" type="button">Kopiuj polecenie</button><button class="btn btn-ghost btn-small" id="zDodaj" type="button">Dodaj wynik ChatGPT</button><a class="btn btn-ghost btn-small" id="zFolder" href="#" target="_blank" rel="noopener">Otwórz folder na Dysku</a></div>
+    <div class="bar-row"><a class="btn btn-primary btn-small" id="zGpt" href="#" target="_blank" rel="noopener">Otwórz ChatGPT – zrób zlecenia</a><button class="btn btn-ghost btn-small" id="zKopiuj" type="button">Kopiuj polecenie</button><button class="btn btn-ghost btn-small" id="zDodaj" type="button">Dodaj wynik ChatGPT</button><a class="btn btn-ghost btn-small" id="zFolder" href="#" target="_blank" rel="noopener">Otwórz folder na Dysku</a></div>
     <p class="meta" style="margin-top:.8rem">Folder na Dysku Google:</p>
     <p class="path" id="zSciezka"></p>
     <p class="meta" id="zStan" style="margin-top:.6rem"></p>
@@ -339,12 +347,24 @@ function renderAuto(){
   var b=$('autoSw');if(!b)return;var wl=!P.auto||P.auto();
   b.setAttribute('aria-checked',String(!!wl));
   var a=(P.stan&&P.stan().auto)||null,o=$('autoOpis');
-  if(o&&wl&&a&&a.ostatnie)o.textContent='Włączone. Ostatnio wysłane do ChatGPT: „'+a.ostatnie+'” ('+kiedy(a.kiedy)+'). W ChatGPT napisz w projekcie „Pracownia – ChatGPT”: Zrób zlecenia.';
+  if(o&&wl&&a&&a.ostatnie)o.textContent='Włączone. Ostatnio wysłane do ChatGPT: „'+a.ostatnie+'” ('+kiedy(a.kiedy)+'). Żeby ChatGPT je zrobił, dotknij „Otwórz ChatGPT – zrób zlecenia”.';
   else if(o&&wl&&a&&a.blad)o.textContent='Włączone, ale ostatnie wysłanie się nie udało: '+a.blad+'. Pracownia spróbuje jeszcze raz.';
-  else if(o&&wl)o.textContent='Włączone. Wgrywasz zdjęcie raz — w Odbitkach. Gdy Gemini zrobi wynik, Pracownia sama zakłada porównanie na Dysku, a ChatGPT robi swoją wersję po „Zrób zlecenia” w projekcie „Pracownia – ChatGPT”.';
+  else if(o&&wl)o.textContent='Włączone. Wgrywasz zdjęcie raz — w Odbitkach. Gdy Gemini zrobi wynik, Pracownia sama zakłada porównanie na Dysku, a ChatGPT robi swoją wersję, gdy dotkniesz „Otwórz ChatGPT – zrób zlecenia”.';
   else if(o)o.textContent='Wyłączone — do ChatGPT trafiają tylko zdjęcia, przy których dotkniesz „⇆ Porównaj z ChatGPT”.';
 }
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#autoSw');if(!b||!P.ustawAuto)return;var wl=P.ustawAuto(!P.auto());renderAuto();toast(wl?'Nowe zdjęcia z Odbitek będą trafiać też do ChatGPT.':'Wyłączone: do ChatGPT tylko po dotknięciu „⇆ Porównaj z ChatGPT”.');});
+
+/* ---------- „Otwórz ChatGPT – zrób zlecenia” (projekt z wpisanym poleceniem, Ty naciskasz Wyślij) ---------- */
+var GPT=(P&&P.gptLink)||'https://chatgpt.com/g/g-p-6b2db036cfcc81918a01197ab460ad2b-pracownia-chatgpt/project?q=Zr%C3%B3b%20zlecenia';
+function czekaGpt(){var t=P.teraz?P.teraz():Date.now();return (V.lista||[]).filter(function(c){return !(c.warianty&&c.warianty.chatgpt&&c.warianty.chatgpt.length)&&!(exp(c)<=t);}).length;}
+function renderGpt(){
+  var b=$('gptBtn'),o=$('gptOpis');if(!b)return;b.href=GPT;$('zGpt').href=GPT;
+  var s=P.stan?P.stan():{},n=czekaGpt();
+  $('gptRow').hidden=s.dysk!=='ok';
+  b.textContent='Otwórz ChatGPT – zrób zlecenia'+(n?' (czeka: '+n+')':'');
+  o.textContent=n?'Na wynik ChatGPT czeka '+n+' '+(n===1?'zdjęcie':(n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'zdjęcia':'zdjęć'))+'. Otworzy się projekt „Pracownia – ChatGPT” z wpisanym „Zrób zlecenia” — tam tylko naciśnij Wyślij. Wyniki pojawią się tutaj obok wyników Gemini.'
+    :'Otwiera projekt „Pracownia – ChatGPT” z wpisanym „Zrób zlecenia” — tam tylko naciśnij Wyślij. ChatGPT zrobi wszystkie czekające zdjęcia i zapisze je obok wyników Gemini.';
+}
 
 /* ---------- stan wspólnego folderu ---------- */
 function renderStatus(){
@@ -492,7 +512,7 @@ function zlecenie(cid){
     V.zlecenieCid=cid;
     $('zMeta').textContent=z.nazwa+(z.format?' · '+z.format:'');
     $('zKroki').innerHTML=(z.dysk?[
-      'Najprościej: w ChatGPT otwórz projekt <b>„Pracownia – ChatGPT”</b> i napisz <b>Zrób zlecenia</b> — zrobi wszystkie czekające porównania i zapisze wyniki tutaj.',
+      'Najprościej: dotknij <b>„Otwórz ChatGPT – zrób zlecenia”</b> i w ChatGPT naciśnij Wyślij — zrobi wszystkie czekające porównania i zapisze wyniki tutaj.',
       'Ręcznie: w ChatGPT dołącz <b>z Dysku Google</b> plik „0 – oryginał – …” i „1 – zlecenie dla ChatGPT.txt” z folderu niżej (albo to samo zdjęcie z telefonu i polecenie niżej). Gotowy obraz zapisz w <b>tym samym folderze</b>.',
       'Pracownia sama ułoży go obok wyniku Gemini. Albo dotknij „Dodaj wynik ChatGPT”.']:[
       'W ChatGPT dołącz to samo zdjęcie z telefonu i wklej polecenie niżej.',
@@ -500,6 +520,7 @@ function zlecenie(cid){
     $('zTekst').value=z.polecenie;
     $('zSciezka').textContent=z.dysk?z.folder:'Brak wspólnego folderu — porównanie jest tylko na tym urządzeniu.';
     var fl=$('zFolder');fl.hidden=!z.link;if(z.link)fl.href=z.link;
+    $('zGpt').hidden=!z.dysk;
     $('zStan').textContent='Kopie znikną: '+kiedy(z.wygasa)+' ('+zaIle(z.wygasa)+').';
     $('sheet').hidden=false;
   },function(e){toast(e.message);});
@@ -683,14 +704,14 @@ function odswiezDane(){
       V.lista=x[0];V.wybrane=x[1];V.zrodla=x[2];
       var aktywne={};V.wybrane.forEach(function(k){aktywne['w:'+k.id]=1;});
       Object.keys(V.urls).forEach(function(u){if(/^w:/.test(u)&&!aktywne[u]){URL.revokeObjectURL(V.urls[u]);delete V.urls[u];}});
-      renderStatus();renderZrodla();renderLista();renderWybrane();
+      renderStatus();renderZrodla();renderLista();renderWybrane();renderGpt();
       if(V.view){var c=wid();if(!c)zamknijWidok();else{var bylo=JSON.stringify([biezacy('gemini'),biezacy('chatgpt')].map(function(v){return v&&v.variant_id;}));if(bylo!==V.view._sig){V.view._sig=bylo;zaladujWidok();}else{opisy();renderWybor();}}}
       if(P.doOtwarcia){var cid=P.doOtwarcia;P.doOtwarcia='';otworz(cid);}
     });
   },120);
 }
 P.sub(odswiezDane);
-setInterval(function(){if(!document.hidden){renderLista();if(V.view){opisy();}}},30000);
+setInterval(function(){if(!document.hidden){renderLista();renderGpt();if(V.view){opisy();}}},30000);
 setInterval(function(){P.zrodlaOdbitek().then(function(z){var s=JSON.stringify((z.lista||[]).map(function(x){return x.uid+x.wyniki.map(function(r){return r.key;}).join();}));if(s!==V._zs){V._zs=s;V.zrodla=z;renderZrodla();}});},2500);
 odswiezDane();
 P.odswiez();

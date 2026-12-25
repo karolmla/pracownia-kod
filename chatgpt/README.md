@@ -32,8 +32,8 @@ Nową wersję aplikacji wgrywasz więc raz, jak dotąd: w rozmowie „Pracownia 
 ## Używanie
 
 **Porównanie z Gemini (najczęściej):**
-1. W Pracowni, w Odbitkach, przy zdjęciu dotknij **„⇆ Porównaj z ChatGPT”**. Pracownia założy zlecenie w folderze „Pracownia Fotoksiążki/Porównaj AI” na Dysku.
-2. W ChatGPT, w projekcie „Pracownia – ChatGPT”, napisz: **Zrób zlecenia**.
+1. W Pracowni, w Odbitkach, wgraj zdjęcie. Gdy Gemini zrobi wynik, Pracownia sama założy zlecenie w folderze „Pracownia Fotoksiążki/Porównaj AI” na Dysku (przełącznik „Każde nowe zdjęcie z Odbitek od razu też do ChatGPT” w zakładce Porównaj AI; przy wyłączonym — przy zdjęciu dotknij **„⇆ Porównaj z ChatGPT”**).
+2. Dotknij **„Otwórz ChatGPT – zrób zlecenia”** (w Odbitkach przy wyniku albo u góry zakładki Porównaj AI, z licznikiem czekających zdjęć). Otworzy się projekt „Pracownia – ChatGPT” z wpisanym **Zrób zlecenia** — naciśnij Wyślij. Możesz też wpisać to samo ręcznie w projekcie.
 3. ChatGPT zrobi wszystkie czekające zlecenia jedno po drugim, bez pytań, i zapisze wyniki na Dysku. Na końcu da raport.
 4. Pracownia sama pokaże wyniki obok Gemini (sprawdza co 30 sekund, gdy zakładka jest otwarta). Wybierasz przyciskiem „Wybieram ChatGPT — zachowaj w projekcie” albo „Wybieram Gemini…”.
 
