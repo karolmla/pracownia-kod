@@ -628,7 +628,7 @@ function odbPorDodatek(){
   gpt.className='btn btn-ghost btn-small';gpt.id='porGptLink';gpt.target='_blank';gpt.rel='noopener';gpt.style.marginRight='.5rem';gpt.style.textDecoration='none';
   gpt.href=(H.por&&H.por.gptLink)||'https://chatgpt.com/';gpt.textContent='Otwórz ChatGPT – zrób zlecenia';gpt.hidden=true;
   var cmd=document.createElement('p');cmd.className='regenerate-hint';cmd.id='porGptCmd';cmd.hidden=true;
-  cmd.innerHTML='W ChatGPT, w projekcie „Pracownia – ChatGPT”, wpisz dokładnie: <b style="font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#1c201b);background:#fff;border:1.5px dashed #48534c;border-radius:6px;padding:1px 7px;user-select:all;-webkit-user-select:all;white-space:nowrap">Zrób zlecenia</b>';
+  cmd.innerHTML='W ChatGPT, w projekcie „Pracownia – ChatGPT”, wpisz dokładnie: <b style="font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--ink,#1c201b);background:#fff;border:1.5px dashed #48534c;border-radius:6px;padding:1px 7px;user-select:all;-webkit-user-select:all;white-space:nowrap">Zrób zlecenia</b> — format i resztę ChatGPT bierze sam z tego, co wybrałeś tutaj dla Gemini.';
   btn.type='button';btn.className='btn btn-ghost btn-small';btn.id='porownajBtn';btn.style.marginRight='.5rem';
   hint.className='regenerate-hint';hint.id='porownajHint';
   function tekstPodp(){return H.por&&H.por.auto&&H.por.auto()
