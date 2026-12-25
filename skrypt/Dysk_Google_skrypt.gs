@@ -19,7 +19,7 @@
 
 var NAZWA_FOLDERU = 'Pracownia Fotoksiążki';
 var KOD_DOSTEPU = '__KOD_DOSTEPU__';   // ten sam kod jest w starterze (var DYSK=…); możesz go zmienić
-var WERSJA_SKRYPTU = 8;
+var WERSJA_SKRYPTU = 9;
 var MAKS_ROZMIAR = 2 * 1024 * 1024 * 1024;   // największy plik: 2 GB
 var ADRES_SESJI = /^https:\/\/([a-z0-9-]+\.)*googleapis\.com\/upload\/drive\/v3\/files\?/;   // tylko wysyłka na Dysk Google
 var NAZWA_PODFOLDERU = /^[A-Za-z0-9ĄĆĘŁŃÓŚŹŻąćęłńóśźż ._-]{1,40}$/;
@@ -43,6 +43,10 @@ var ZDJECIA_WPROST = /^image\/(jpeg|jpg|pjpeg|png|gif|webp|bmp)$/i;   // te form
 var PAMIEC_ZDJEC = 3600;   // sekundy: tyle Google trzyma ważne linki do wybranych zdjęć
 
 /* Porównaj AI (od wersji 7) */
+var DNI_KOSZ = 14;                  // pliki z Pracowni i z ChatGPT: po 14 dniach same idą do kosza Dysku (stamtąd do przywrócenia przez 30 dni)
+var GODZINY_TYLKO_NAS = 48;         // ustawienie „Synology”: na Dysku plik czeka tylko tyle, ile serwer potrzebuje, żeby go pobrać
+var FOLDER_NAS = 'Synology';        // „Pracownia Fotoksiążki/Synology/{Gemini,ChatGPT}/…” — ten folder pobiera serwer Synology (Cloud Sync)
+var MIEJSCA = { dysk: 'Dysk Google', oba: 'Dysk Google i Synology', synology: 'Synology' };
 var FOLDER_POR = 'Porównaj AI';                 // folder tymczasowy w „Pracownia Fotoksiążki”, w nim folder na każde porównanie
 var FOLDER_POR_WYB = 'Wybrane z Porównaj AI';   // trwały folder w „Pracownia Fotoksiążki/Odbitki”
 var GODZINY_POR = 24;                           // kopie do porównania znikają po tylu godzinach od utworzenia
@@ -63,9 +67,12 @@ function doPost(e) {
     if (z.akcja === 'test' || z.akcja === 'start' || z.akcja === 'por_lista') zapasowe24();
     if (z.akcja === 'test') {
       folder();
+      try { folderyStale(); } catch (eS) { Logger.log('Foldery stałe: ' + eS.message); }
       var l24 = stan24();
-      return wynik({ ok: true, folder: NAZWA_FOLDERU, wersja: WERSJA_SKRYPTU, podfoldery: true, zdjecia: true, link24: l24.ok, link24Blad: l24.ok ? '' : l24.error, porownaj: true });
+      return wynik({ ok: true, folder: NAZWA_FOLDERU, wersja: WERSJA_SKRYPTU, podfoldery: true, zdjecia: true, link24: l24.ok, link24Blad: l24.ok ? '' : l24.error, porownaj: true,
+                     miejsce: miejsceZapisu(), dniKosz: DNI_KOSZ, godzinyNas: GODZINY_TYLKO_NAS });
     }
+    if (z.akcja === 'ustawienia') return wynik(ustawMiejsce(z));
     if (z.akcja === 'por_nowe') return wynik(porNowe(z));
     if (z.akcja === 'por_lista') return wynik(porLista(z));
     if (z.akcja === 'por_pobierz') return wynik(porPobierz(z));
@@ -104,7 +111,11 @@ function start(z) {
     if (!pz.ok || pz.duplikat) return pz;
     opis.name = pz.nazwa; opis.parents = [pz.folder]; opis.properties = pz.wlasciwosci;
   } else {
-    opis.parents = [folder(z.podfolder)];
+    var miejsce = miejsceZapisu();
+    var celNas = miejsce === 'dysk' ? null : folderNas('Gemini', z.podfolder);
+    if (!celNas) miejsce = 'dysk';
+    opis.parents = [celNas || folder(z.podfolder)];
+    opis.properties = { pracowniaKosz: String(terminKosza(miejsce, Date.now())), pracowniaMiejsce: miejsce };
   }
   var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=' + (z.na24 ? encodeURIComponent(POLA_24H) : z.por ? encodeURIComponent(POLA_POR) : 'id,name,webViewLink'), {
     method: 'post',
@@ -165,7 +176,7 @@ function odpowiedz(r, z) {
   if (kod === 200 || kod === 201) {
     var f = JSON.parse(r.getContentText());
     if (z.por) return porKoniec(f);
-    var out = { ok: true, gotowe: true, id: f.id, nazwa: f.name, folder: sciezka(z.podfolder), link: linkPodgladu(f) };
+    var out = { ok: true, gotowe: true, id: f.id, nazwa: f.name, folder: z.na24 ? sciezka(z.podfolder) : sciezkaZapisu(z.podfolder), link: linkPodgladu(f) };
     if (z.na24) {
       if (!f.properties) f = plikZDysku(f.id) || f;
       if (f.properties && f.properties.pracownia24 === '1') {
@@ -533,6 +544,8 @@ function gotowe24(f) {
 /* Uruchamia się samo co kilkanaście minut (wyzwalacz czasowy): usuwa pliki, którym minął termin. */
 function sprzatanie24(wymus) {
   try { sprzataniePor(wymus === true); } catch (ePor) { Logger.log('Porównaj AI — sprzątanie: ' + ((ePor && ePor.message) || ePor)); }
+  try { if (!PropertiesService.getScriptProperties().getProperty('folder:' + FOLDER_NAS + '/ChatGPT')) folderyStale(); } catch (eS) { Logger.log('Foldery stałe: ' + eS.message); }
+  try { porzadekZapisu(false); } catch (eK) { Logger.log('Porządek zapisu: ' + ((eK && eK.message) || eK)); }
   /* Wyzwalacz co kilkanaście minut: Dysk pytany tylko, gdy minął termin, niedawno był zapis albo minęła doba od pełnego sprawdzenia */
   var pw = PropertiesService.getScriptProperties(), t0 = Date.now();
   if (wymus !== true) {
@@ -760,7 +773,12 @@ function aktualizacja() {
     }
     var info = JSON.parse(pobierzZGithuba('wersja.json'));
     var nowa = Number(info.wersja) || 0;
-    if (nowa <= WERSJA_SKRYPTU) { p.deleteProperty('aktBlad'); kopieChatGPT(true); return 'aktualna ' + WERSJA_SKRYPTU; }
+    if (nowa <= WERSJA_SKRYPTU) {
+      p.deleteProperty('aktBlad'); kopieChatGPT(true);
+      try { folderyStale(); } catch (eS) { Logger.log('Foldery stałe: ' + eS.message); }
+      try { porzadekZapisu(false); } catch (eK) { Logger.log('Porządek zapisu: ' + ((eK && eK.message) || eK)); }
+      return 'aktualna ' + WERSJA_SKRYPTU;
+    }
     var szablon = pobierzZGithuba(info.skrypt || 'Dysk_Google_skrypt.gs'), manifest = pobierzZGithuba(info.manifest || 'appsscript.json');
     if (sha256(szablon) !== info.sha256Skrypt || sha256(manifest) !== info.sha256Manifest)
       throw new Error('suma kontrolna nowego kodu się nie zgadza — spróbuję jutro');
@@ -806,6 +824,139 @@ function aktualizacja() {
 
 function mailAktualizacji(temat, tresc) {
   try { MailApp.sendEmail({ to: adresMail(), name: 'Pracownia Fotoksiążki', subject: temat, body: tresc }); } catch (e) { Logger.log('Wiadomość nie wyszła: ' + ((e && e.message) || e)); }
+}
+
+/* ===================== Miejsce zapisu i kosz po 2 tygodniach (od wersji 9) =====================
+   Jedno ustawienie dla całej Pracowni i dla wyników z ChatGPT (Menu → Zapis plików):
+   • „Dysk Google” — pliki w „Pracownia Fotoksiążki/<aplikacja>”;
+   • „Dysk Google i Synology” albo „Synology” — pliki w „Pracownia Fotoksiążki/Synology/Gemini/<aplikacja>”
+     (wyniki z ChatGPT: „…/Synology/ChatGPT/<aplikacja>”); ten folder pobiera serwer Synology do Synology Photos.
+   Kosz: każdy plik z Pracowni i z ChatGPT idzie sam do kosza Dysku po 14 dniach („Synology”: po 48 godzinach,
+   bo kopia jest już na serwerze). Z kosza można go przywrócić przez 30 dni. Nie dotyczy: plików z linkiem na 7 dni,
+   kopii do porównania (24 h), plików projektu ChatGPT ani niczego poza folderem „Pracownia Fotoksiążki”. */
+function miejsceZapisu() {
+  var m = PropertiesService.getScriptProperties().getProperty('miejsce');
+  return MIEJSCA[m] ? m : 'dysk';
+}
+function terminKosza(miejsce, od) { return Number(od) + (miejsce === 'synology' ? GODZINY_TYLKO_NAS * 3600000 : DNI_KOSZ * 86400000); }
+function folderNas(zrodlo, podfolder) {
+  var p = PropertiesService.getScriptProperties(), nas = folderStaly('folder:' + FOLDER_NAS, folder(), FOLDER_NAS);
+  var z = nas ? folderStaly('folder:' + FOLDER_NAS + '/' + zrodlo, nas, zrodlo) : null, pod = podfolderOk(podfolder);
+  if (!z) return null;
+  return pod ? znajdz(p, 'folder:' + FOLDER_NAS + '/' + zrodlo + '/' + pod, z, pod) : z;
+}
+/* Foldery stałe (od wersji 9): „Porównaj AI”, „Synology”, „Synology/Gemini”, „Synology/ChatGPT” w „Pracownia Fotoksiążki”.
+   Serwer Synology pobiera je zadaniami Cloud Sync, więc to muszą być zawsze TE SAME foldery: skrypt zakłada brakujący
+   tylko raz (a gdy folder o tej nazwie już jest — np. założony ręcznie — bierze istniejący, najstarszy), potem używa
+   zapamiętanego. Nigdy ich nie usuwa i nie zakłada od nowa — także gdy są puste. Gdyby zniknął (np. w koszu),
+   skrypt nie robi nowego, tylko raz wysyła e-mail, żeby przywrócić go z kosza. Usuwana bywa wyłącznie zawartość. */
+function folderStaly(klucz, rodzic, nazwa) {
+  var p = PropertiesService.getScriptProperties(), id = p.getProperty(klucz);
+  if (id) {
+    var jest = false;
+    try { jest = !DriveApp.getFolderById(id).isTrashed(); } catch (e) { jest = false; }
+    if (jest) { if (p.getProperty('brak:' + klucz)) p.deleteProperty('brak:' + klucz); return id; }
+    if (!p.getProperty('brak:' + klucz)) {
+      p.setProperty('brak:' + klucz, String(Date.now()));
+      try {
+        mailAktualizacji('Pracownia: brak folderu „' + nazwa + '” na Dysku',
+          'Folder „' + NAZWA_FOLDERU + '/' + klucz.replace(/^folder:/, '') + '” zniknął z Dysku Google (np. trafił do kosza). Skrypt NIE zakłada nowego, ' +
+          'żeby serwer Synology dalej pobierał ten sam folder. Przywróć go z kosza Dysku (Kosz → Przywróć) — dalej wszystko zadziała samo.' +
+          '\nDo tego czasu pliki z Pracowni zapisują się w zwykłych folderach aplikacji.');
+      } catch (e2) {}
+    }
+    return null;
+  }
+  var gdzie = DriveApp.getFolderById(rodzic), it = gdzie.getFoldersByName(nazwa), wybrany = null;
+  while (it.hasNext()) {
+    var f = it.next();
+    if (f.isTrashed()) continue;
+    if (!wybrany || f.getDateCreated() < wybrany.getDateCreated()) wybrany = f;
+  }
+  var fid = wybrany ? wybrany.getId() : gdzie.createFolder(nazwa).getId();
+  p.setProperty(klucz, fid);
+  return fid;
+}
+function folderyStale() {
+  var glowny = folder(), por = folderStaly('folder:' + FOLDER_POR, glowny, FOLDER_POR), nas = folderStaly('folder:' + FOLDER_NAS, glowny, FOLDER_NAS);
+  var gem = nas ? folderStaly('folder:' + FOLDER_NAS + '/Gemini', nas, 'Gemini') : null, gpt = nas ? folderStaly('folder:' + FOLDER_NAS + '/ChatGPT', nas, 'ChatGPT') : null;
+  return { porownaj: por, synology: nas, gemini: gem, chatgpt: gpt };
+}
+/* Nigdy nie usuwamy samych folderów stałych ani głównego (bezpiecznik dla wszystkich usuwań). */
+function folderChroniony(id) {
+  var p = PropertiesService.getScriptProperties();
+  return ['folder', 'folder:' + FOLDER_POR, 'folder:' + FOLDER_NAS, 'folder:' + FOLDER_NAS + '/Gemini', 'folder:' + FOLDER_NAS + '/ChatGPT', 'folder:' + FOLDER_GPT]
+    .some(function (k) { return p.getProperty(k) === id; });
+}
+function sciezkaZapisu(podfolder) {
+  if (miejsceZapisu() === 'dysk') return sciezka(podfolder);
+  var pod = podfolderOk(podfolder);
+  return NAZWA_FOLDERU + '/' + FOLDER_NAS + '/Gemini' + (pod ? '/' + pod : '');
+}
+function sciezkaWyb(prov) {
+  return miejsceZapisu() === 'dysk' ? NAZWA_FOLDERU + '/Odbitki/' + FOLDER_POR_WYB : NAZWA_FOLDERU + '/' + FOLDER_NAS + '/' + (DOSTAWCY_POR[prov] || 'Gemini') + '/' + FOLDER_POR_WYB;
+}
+function ustawMiejsce(z) {
+  var m = String(z.miejsce || '');
+  if (!MIEJSCA[m]) return { ok: false, error: 'nieznane miejsce zapisu' };
+  var p = PropertiesService.getScriptProperties(), bylo = miejsceZapisu();
+  p.setProperty('miejsce', m);
+  folderyStale();
+  if (m !== bylo) { p.deleteProperty('koszOst'); try { porzadekZapisu(true); } catch (e) { Logger.log('Porządek zapisu: ' + e.message); } }
+  return { ok: true, miejsce: m, opis: MIEJSCA[m], dniKosz: DNI_KOSZ, godzinyNas: GODZINY_TYLKO_NAS,
+           folderNas: m === 'dysk' ? '' : NAZWA_FOLDERU + '/' + FOLDER_NAS };
+}
+/* Co kilka godzin (z wyzwalacza sprzątania i z codziennej aktualizacji): wyniki ChatGPT na miejsce wybrane w ustawieniu,
+   pliki starsze niż termin — do kosza. Dysk pytany kilkoma zapytaniami naraz (foldery po 25). */
+function porzadekZapisu(wymus) {
+  var p = PropertiesService.getScriptProperties(), teraz = Date.now(), ost = Number(p.getProperty('koszOst')) || 0;
+  if (!wymus && teraz - ost < 6 * 3600000) return 'świeże';
+  p.setProperty('koszOst', String(teraz));
+  try { folderyStale(); } catch (eS) { Logger.log('Foldery stałe: ' + eS.message); }
+  var glowny = folder(), m = miejsceZapisu(), pomin = {};
+  [FOLDER_POR, FOLDER_24H, 'Na 24 godziny', FOLDER_GPT].forEach(function (n) { pomin[n] = true; });
+  var foldery = [{ id: glowny, gpt: null }], i = 0;
+  while (i < foldery.length && foldery.length < 500) {
+    var partia = foldery.slice(i, i + 25); i += partia.length;
+    porListaDysku('(' + partia.map(function (f) { return "'" + f.id + "' in parents"; }).join(' or ') + ") and mimeType = 'application/vnd.google-apps.folder' and trashed = false", 'id,name,parents')
+      .forEach(function (d) {
+        var o = partia.filter(function (x) { return (d.parents || []).indexOf(x.id) >= 0; })[0];
+        if (!o || (o.id === glowny && pomin[d.name])) return;
+        /* gpt: podfolder w „ChatGPT” (np. „Odbitki”), '' = sam folder „ChatGPT”; null = poza wynikami ChatGPT */
+        foldery.push({ id: d.id, gpt: o.id === glowny ? (d.name === 'ChatGPT' ? '' : null) : (o.gpt === '' ? d.name : o.gpt) });
+      });
+  }
+  var doKosza = [], przeniesione = 0;
+  for (var j = 0; j < foldery.length; j += 25) {
+    var grupa = foldery.slice(j, j + 25);
+    porListaDysku('(' + grupa.map(function (f) { return "'" + f.id + "' in parents"; }).join(' or ') + ") and mimeType != 'application/vnd.google-apps.folder' and trashed = false",
+                  'id,name,createdTime,parents,properties').forEach(function (f) {
+      var w = f.properties || {}, gdzie = grupa.filter(function (x) { return (f.parents || []).indexOf(x.id) >= 0; })[0];
+      if (!gdzie || w.pracownia24 || w.pracowniaPor) return;
+      var utw = Date.parse(f.createdTime) || teraz;
+      if (gdzie.gpt !== null && m !== 'dysk') {   // wynik z ChatGPT → do „Synology/ChatGPT/<aplikacja>”
+        var cel = folderNas('ChatGPT', gdzie.gpt);
+        if (!cel) return;
+        var r = dysk('patch', DRIVE_API + '/' + encodeURIComponent(f.id) + '?addParents=' + encodeURIComponent(cel) +
+          '&removeParents=' + encodeURIComponent((f.parents || []).join(',')) + '&fields=id', { properties: { pracowniaKosz: String(terminKosza(m, Math.max(utw, teraz))), pracowniaMiejsce: m } });
+        if (r.getResponseCode() === 200) przeniesione++;
+        return;
+      }
+      var termin = Number(w.pracowniaKosz) || terminKosza('dysk', utw);
+      if (teraz < termin) return;
+      var t = dysk('patch', DRIVE_API + '/' + encodeURIComponent(f.id) + '?fields=id', { trashed: true });
+      if (t.getResponseCode() === 200) doKosza.push(f.name);
+      else Logger.log('Kosz: nie przeniosłem „' + f.name + '” (' + t.getResponseCode() + ')');
+    });
+  }
+  if (doKosza.length) {
+    var n = doKosza.length, slowo = n === 1 ? 'plik' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'pliki' : 'plików';
+    mailAktualizacji('Pracownia: ' + n + ' ' + slowo + ' w koszu Dysku (po 2 tygodniach)',
+      'Zgodnie z ustawieniem Pracowni do kosza Dysku Google trafiły pliki starsze niż ' + DNI_KOSZ + ' dni' + (m === 'synology' ? ' (przy zapisie „Synology” — po ' + GODZINY_TYLKO_NAS + ' godzinach)' : '') + ':\n• ' +
+      doKosza.slice(0, 40).join('\n• ') + (n > 40 ? '\n• … i ' + (n - 40) + ' więcej' : '') +
+      '\n\nZ kosza możesz je przywrócić przez 30 dni (Dysk Google → Kosz). ' + (m === 'dysk' ? 'Kopie na Synology powstają tylko przy ustawieniu „Dysk Google i Synology” albo „Synology”.' : 'Kopie na Synology zostają.'));
+  }
+  return { foldery: foldery.length, doKosza: doKosza.length, przeniesione: przeniesione };
 }
 
 /* ===================== Pliki dla projektu ChatGPT (od wersji 8) =====================
@@ -884,8 +1035,10 @@ function wyzwalaczAktualizacji() {
    idzie jako KOPIA do „Pracownia Fotoksiążki/Odbitki/Wybrane z Porównaj AI” i tam zostaje.
    Format rekordu: comparison-v1 (opis w repozytorium: porownaj/comparison-v1.md). */
 
-function porFolder() { return folder(FOLDER_POR); }
-function porFolderWyb() {
+function porFolder() { return folderStaly('folder:' + FOLDER_POR, folder(), FOLDER_POR); }
+function porFolderWyb(prov) {
+  var nas = miejsceZapisu() !== 'dysk' ? folderNas(DOSTAWCY_POR[prov] || 'Gemini', FOLDER_POR_WYB) : null;
+  if (nas) return nas;
   return znajdz(PropertiesService.getScriptProperties(), 'folder:Odbitki/' + FOLDER_POR_WYB, folder('Odbitki'), FOLDER_POR_WYB);
 }
 function porIso(ms) { return new Date(Number(ms)).toISOString(); }
@@ -948,6 +1101,7 @@ function porDzieci(ids) {
   return wynikL;
 }
 function porUsunPlik(id) {
+  if (folderChroniony(id)) throw new Error('to folder stały Pracowni — skrypt go nie usuwa');
   var r = dysk('delete', DRIVE_API + '/' + encodeURIComponent(id));
   var kod = r.getResponseCode();
   if (kod !== 204 && kod !== 200 && kod !== 404) throw new Error('Dysk nie usunął pliku (' + kod + ') ' + r.getContentText().slice(0, 160));
@@ -1037,12 +1191,14 @@ function porNowe(z) {
   var teraz = Date.now(), k = porKatalog(cid);
   if (k) return { ok: true, istnialo: true, porownanie: porOpis(k, porDzieci([k.id]), teraz) };
   wyzwalacz24();   // sprzątanie co 15 minut musi działać, zanim powstanie pierwsza kopia
+  var folderPor = porFolder();
+  if (!folderPor) return { ok: false, error: 'folder „Porównaj AI” zniknął z Dysku (pewnie jest w koszu) — przywróć go z kosza, skrypt nie zakłada nowego' };
   var doKiedy = teraz + GODZINY_POR * 3600000, nazwa = porNazwa(c.nazwa, 60), format = porNazwa(c.format || '', 30);
   var zad = { schema_version: 1, typ: 'zlecenie', comparison_id: cid, source_sha256: src, settings_hash: setHash, settings: set,
               nazwa: nazwa, format: c.format ? format : '', created_at: porIso(teraz), expires_at: porIso(doKiedy) };
   var r = dysk('post', DRIVE_API + '?fields=' + encodeURIComponent(POLA_KAT), {
     name: Utilities.formatDate(new Date(teraz), 'Europe/Warsaw', 'dd.MM.yyyy HH.mm') + ' – ' + nazwa + (c.format ? ' – ' + format : ''),
-    mimeType: 'application/vnd.google-apps.folder', parents: [porFolder()], description: JSON.stringify(zad),
+    mimeType: 'application/vnd.google-apps.folder', parents: [folderPor], description: JSON.stringify(zad),
     properties: { pracowniaPor: 'k', porId: cid, porSrc: src, porSet: setHash, porUtw: String(teraz), porDo: String(doKiedy) }
   });
   if (r.getResponseCode() !== 200) return { ok: false, error: 'Dysk nie utworzył folderu porównania (' + r.getResponseCode() + ')' };
@@ -1125,11 +1281,12 @@ function porStart(z, rozmiar) {
   if (rola === 'wybrany') {
     var prov0 = String(p.provider || '');
     if (!DOSTAWCY_POR[prov0]) return { ok: false, error: 'nieznany dostawca' };
-    var cel = porFolderWyb();
+    var cel = porFolderWyb(prov0), mWyb = miejsceZapisu();
     var juz = porListaDysku("'" + cel + "' in parents and properties has { key='porSha' and value='" + sha + "' } and trashed=false", POLA_POR);
-    if (juz.length) return { ok: true, duplikat: true, gotowe: true, wybrany: { id: juz[0].id, link: linkPodgladu(juz[0]), sha256: sha, folder: NAZWA_FOLDERU + '/Odbitki/' + FOLDER_POR_WYB } };
+    if (juz.length) return { ok: true, duplikat: true, gotowe: true, wybrany: { id: juz[0].id, link: linkPodgladu(juz[0]), sha256: sha, folder: sciezkaWyb(prov0) } };
     return { ok: true, folder: cel, nazwa: porNazwa(p.nazwa, 150),
-             wlasciwosci: { pracowniaWyb: '1', porId: cid, porProv: prov0, porSha: sha, porMime: String(p.mime_type || z.typ || '') } };
+             wlasciwosci: { pracowniaWyb: '1', porId: cid, porProv: prov0, porSha: sha, porMime: String(p.mime_type || z.typ || ''),
+                            pracowniaKosz: String(terminKosza(mWyb, teraz)), pracowniaMiejsce: mWyb } };
   }
   if (!k) return { ok: false, error: 'nie ma takiego porównania na Dysku (mogło już wygasnąć po 24 godzinach)' };
   var kw = k.properties || {}, dzieci = porDzieci([k.id]);
@@ -1203,7 +1360,7 @@ function porLista(z) {
       });
       return porOpis(k, moje, teraz);
     }).filter(function (o) { return o.warianty.length || Date.parse(o.wygasa) > teraz; });
-    return { ok: true, teraz: teraz, wersja: WERSJA_SKRYPTU, folder: { link: 'https://drive.google.com/drive/folders/' + porFolder() }, porownania: out };
+    return { ok: true, teraz: teraz, wersja: WERSJA_SKRYPTU, folder: { link: 'https://drive.google.com/drive/folders/' + (porFolder() || '') }, porownania: out };
   } finally { if (mam) blokada.releaseLock(); }
 }
 
@@ -1228,7 +1385,7 @@ function porZachowaj(z) {
   var f = plikPor(String(z.id || '')), w = (f && f.properties) || {};
   if (!f || w.pracowniaPor !== 'w') return { ok: false, error: 'nie ma takiego wyniku na Dysku' };
   if (!(Number(w.porDo) > Date.now())) return { ok: false, error: 'kopia do porównania już wygasła — Pracownia wyśle wybrany plik ze swojej pamięci', wygaslo: true };
-  var cel = porFolderWyb(), sciezkaW = NAZWA_FOLDERU + '/Odbitki/' + FOLDER_POR_WYB;
+  var mWyb = miejsceZapisu(), cel = porFolderWyb(w.porProv), sciezkaW = sciezkaWyb(w.porProv);
   var juz = porListaDysku("'" + cel + "' in parents and properties has { key='porSha' and value='" + w.porSha + "' } and trashed=false", POLA_POR);
   var kopia = juz[0];
   if (!kopia) {
@@ -1236,7 +1393,8 @@ function porZachowaj(z) {
       name: porNazwa(z.nazwa || f.name.replace(/^[AB] – (Gemini|ChatGPT) – /, ''), 150), parents: [cel],
       description: 'Wybrany w Porównaj AI (' + (DOSTAWCY_POR[w.porProv] || w.porProv) + '), ' + kiedyPL(Date.now()) + '. comparison_id: ' + w.porId,
       properties: { pracowniaWyb: '1', porId: w.porId, porProv: w.porProv, porSha: w.porSha, porMime: w.porMime || f.mimeType,
-                    porW: w.porW || null, porH: w.porH || null, pracowniaPor: null, porUtw: null, porDo: null, porOk: null, porRecznie: null }
+                    porW: w.porW || null, porH: w.porH || null, pracowniaPor: null, porUtw: null, porDo: null, porOk: null, porRecznie: null,
+                    pracowniaKosz: String(terminKosza(mWyb, Date.now())), pracowniaMiejsce: mWyb }
     });
     if (r.getResponseCode() !== 200) return { ok: false, error: 'Dysk nie skopiował pliku (' + r.getResponseCode() + ')' };
     kopia = JSON.parse(r.getContentText());

@@ -7,6 +7,7 @@ ZASADY PRACY (ZAWSZE)
 - Pracuj bez przerwy, aż zrobisz wszystko. O nic nie pytaj i nie czekaj na potwierdzenie — ani przed startem, ani między zleceniami. Gdy coś jest niejasne, wybierz najrozsądniejszą opcję, zrób to i zapisz w raporcie na końcu.
 - Gdy czegoś nie da się zrobić (brak zdjęcia, brak dostępu, odmowa obrazu), nie zatrzymuj się: pomiń tę jedną rzecz, rób dalej i opisz ją w raporcie.
 - Przestań wcześniej tylko wtedy, gdy ChatGPT nie pozwala dalej (limit obrazów lub wiadomości). Wtedy wypisz, co zrobione, a co zostało. Przy następnym „Zrób zlecenia” zacznij od zleceń, które nie mają jeszcze wyniku.
+- Nie rysuj w odpowiedziach przycisków ani innych elementów do klikania — w ChatGPT nie działają. Zamiast tego napisz, co wpisać, np. „Napisz: Zrób zlecenia”.
 - Nie oceniaj, który wynik (Gemini czy ChatGPT) jest lepszy — wybiera użytkownik w Pracowni.
 - Na Dysku tylko dodajesz swój wynik. Niczego nie usuwasz, nie przenosisz i nie zmieniasz (oryginał, zlecenie i wynik Gemini zostają nietknięte).
 
@@ -19,6 +20,7 @@ NARZĘDZIA
     if k: shutil.copy(sorted(k)[-1], f)
     s = importlib.util.spec_from_file_location('p', f); p = importlib.util.module_from_spec(s); s.loader.exec_module(p); print(p.WERSJA)
   Jeśli Python nie widzi tego pliku, odczytaj „pracownia_chatgpt.py.txt” ze źródeł projektu (albo z Dysku) i zapisz jego treść bez zmian jako /mnt/data/pracownia_chatgpt.py, potem uruchom to samo.
+  Potem p.zgodnosc_ze_zrodlem() — sprawdza, czy Odbitki w Pracowni (plik „zrodlo_odbitki.txt” ze źródeł) liczą tak samo jak pomocnik. Przy zmianie podaj blok dla Claude’a, który wypisze, i pracuj dalej: w „Zrób zlecenia” polecenie i tak bierzesz ze zlecenia (jest zawsze aktualne).
 - Dysk Google (aplikacja Google Drive w ChatGPT).
 
 „ZRÓB ZLECENIA” — WSZYSTKIE PO KOLEI, OD NAJSTARSZEGO
@@ -41,6 +43,7 @@ ODBITKI TYLKO W CHATGPT (użytkownik dołącza zdjęcia, bez zlecenia z Pracowni
 Arkusze A4/A3 z liniami cięcia, tył zdjęcia, kody QR i planer kopii są w Pracowni (Odbitki) — tam też trafia wynik wybrany w „Porównaj AI”.
 
 KOLEJNE APLIKACJE PRACOWNI
-Gdy w plikach projektu jest plik <aplikacja>.txt (np. ramki.txt) i pracownia_<aplikacja>.py, a użytkownik chce pracować w tej aplikacji: najpierw przeczytaj ten plik i załaduj pomocnika tak samo jak wyżej, potem stosuj jego procedurę. Zasady pracy z początku tych instrukcji obowiązują zawsze. Wyniki zapisuj w „Pracownia Fotoksiążki/ChatGPT/<aplikacja>”.
+Gdy w źródłach projektu jest <aplikacja>.txt (np. ramki.txt) i pracownia_<aplikacja>.py.txt, a użytkownik chce pracować w tej aplikacji: przeczytaj procedurę, załaduj pomocnika tak samo jak wyżej (zapisz jako /mnt/data/pracownia_<aplikacja>.py) i stosuj procedurę. Zasady pracy z początku tych instrukcji obowiązują zawsze. Wyniki zapisuj w „Pracownia Fotoksiążki/ChatGPT/<aplikacja>”.
+Przed pracą porównaj ZRODLO_SHA w pomocniku z sumą SHA-256 pliku zrodlo_<aplikacja>.txt ze źródeł. Inna = aplikacja w Pracowni się zmieniła: najpierw sam, bez pytań, uaktualnij pomocnika i procedurę według nowego kodu (jak w PROMPT_START, etapy 2–5), zapisz je w tym samym folderze na Dysku i dopiero potem pracuj.
 
 FORMATY: 9×13, 10×15, 11×15, 13×18, 15×20, 15×21, 20×25, 20×30, 21×30 (A4), 15×15 (kwadrat). Zdjęcie pionowe → format pionowy, poziome → poziomy.

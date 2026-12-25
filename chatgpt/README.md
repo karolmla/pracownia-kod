@@ -12,6 +12,16 @@ Wyniki wracają do Pracowni przez Dysk Google, do zakładki **„Porównaj AI”
 | `pracownia_chatgpt.py` | Pomocnik, którego ChatGPT uruchamia w swoim Pythonie. Na Dysku jest też jako `pracownia_chatgpt.py.txt`, bo źródła projektu w ChatGPT nie przyjmują plików .py. |
 | `README.md` | Ten opis. |
 
+## Jedno wgranie — obie Pracownie
+
+Wszystko ma jedno źródło: repozytorium GitHub karolmla/pracownia-kod.
+- **Gemini:** starter w Canvas sam wczytuje najnowszy pracownia.js.
+- **ChatGPT:** skrypt Google co dobę kopiuje na Dysk do „ChatGPT – pliki projektu” instrukcje, pomocnika i kod każdej aplikacji (zrodlo_*.txt). Ten folder jest podpięty do projektu.
+
+Nową wersję aplikacji wgrywasz więc raz, jak dotąd: w rozmowie „Pracownia – składanie i aktualizacje”, pisząc „Aktualizuj”. ChatGPT przy następnej pracy sam sprawdza, czy kod aplikacji się zmienił:
+- **Ramki i kolejne aplikacje:** ChatGPT sam przebudowuje swojego pomocnika, bez pytań.
+- **Odbitki:** ChatGPT podaje gotowy tekst do wklejenia u Claude’a. W porównaniach polecenie zawsze przychodzi aktualne, prosto ze zlecenia z Pracowni.
+
 ## Ustawienie (raz, ok. 5 minut)
 
 1. ChatGPT → **Projekty** → **Nowy projekt** → nazwa **Pracownia – ChatGPT**.
@@ -46,7 +56,21 @@ Wyniki wracają do Pracowni przez Dysk Google, do zakładki **„Porównaj AI”
 - **Arkuszy A4/A3, tyłu zdjęcia, kodów QR i planera kopii w ChatGPT.** Robią je Odbitki w Pracowni. Dwa osobne silniki PDF dawałyby różne wydruki.
 - **Obejścia limitów ChatGPT.** Gdy ChatGPT trafi na limit obrazów, zapisuje, co zrobił. Przy następnym „Zrób zlecenia” zaczyna od zleceń bez wyniku.
 
-## Gdzie ChatGPT zapisuje wyniki
+## Gdzie są pliki (Dysk Google i Synology)
+
+W Pracowni: Menu → zapis plików → **„Gdzie zapisywać pliki”** — jedno ustawienie dla wszystkich aplikacji i dla wyników z ChatGPT:
+
+| Ustawienie | Pliki na Dysku | Kopia na Synology |
+|---|---|---|
+| Dysk Google | „Pracownia Fotoksiążki/<aplikacja>”, po 14 dniach do kosza | — |
+| Dysk Google i Synology | „Pracownia Fotoksiążki/Synology/Gemini/<aplikacja>” (wyniki ChatGPT: „…/Synology/ChatGPT/<aplikacja>”), po 14 dniach do kosza | zostaje na stałe |
+| Synology | jak wyżej, ale na Dysku tylko 48 godzin | zostaje na stałe |
+
+Foldery „Synology/Gemini”, „Synology/ChatGPT” i „Porównaj AI” są stałe: serwer Synology pobiera je zadaniami Cloud Sync, więc skrypt nigdy ich nie usuwa ani nie zakłada od nowa, także gdy są puste. Znika tylko ich zawartość. Gdyby któryś trafił do kosza, skrypt wyśle e-mail z prośbą o przywrócenie i do tego czasu zapisuje pliki w zwykłych folderach aplikacji.
+
+ChatGPT zawsze zapisuje do „Pracownia Fotoksiążki/ChatGPT/<aplikacja>”. Skrypt sam przenosi te pliki pod „Synology/ChatGPT”, gdy wybrano Synology. Z kosza Dysku pliki można przywrócić przez 30 dni. Kosz nie dotyczy linków na 7 dni, kopii do porównania (24 godziny) ani plików projektu ChatGPT.
+
+## Gdzie ChatGPT zapisuje wyniki porównań
 
 W folderze zlecenia, pod nazwą „B – ChatGPT – <zdjęcie> – cmp-….png”. Jeśli nie umie wybrać folderu, zapisuje z tą nazwą w „Moim dysku”. Skrypt Pracowni (wersja 8) sam znajdzie plik po numerze i przeniesie go do właściwego folderu, także przy zamkniętej Pracowni (sprzątanie co 15 minut). Obrazów bez tej nazwy (np. grafik z innych projektów) skrypt nie rusza.
 

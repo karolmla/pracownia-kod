@@ -438,14 +438,45 @@ var POR=(function(){
     });});
   }
   function sub(f){subs.push(f);return function(){var i=subs.indexOf(f);if(i>=0)subs.splice(i,1);};}
+  /* --- „Wgrywam raz — trafia do obu” (od wersji 96): każde NOWE zdjęcie z wynikiem Gemini w Odbitkach samo trafia
+     też do ChatGPT (porównanie na Dysku, jak po dotknięciu „⇆ Porównaj z ChatGPT”). Po jednym zdjęciu naraz, bez
+     dubli; zdjęcia, które były w Odbitkach przed włączeniem, nie są wysyłane wstecz. Wyłącza się w „Porównaj AI”. --- */
+  var AUTO_K='pracownia.porAuto',AUTO_W='pracownia.porAuto.wyslane',AUTO_OD='pracownia.porAuto.od',autoBiegnie=false,autoBledy={};
+  function autoWl(){try{return localStorage.getItem(AUTO_K)!=='0';}catch(e){return true;}}
+  function autoOd(){try{var v=Number(localStorage.getItem(AUTO_OD))||0;if(!v){v=teraz();localStorage.setItem(AUTO_OD,String(v));}return v;}catch(e){return 0;}}
+  function autoWyslane(){try{return JSON.parse(localStorage.getItem(AUTO_W)||'{}')||{};}catch(e){return {};}}
+  function autoZapisz(w){var t=teraz(),o={};Object.keys(w).forEach(function(k){if(t-w[k]<72*3600000)o[k]=w[k];});try{localStorage.setItem(AUTO_W,JSON.stringify(o));}catch(e){}}
+  function ustawAuto(wl){
+    try{localStorage.setItem(AUTO_K,wl?'1':'0');if(wl)localStorage.setItem(AUTO_OD,String(teraz()));}catch(e){}   // bez wysyłania wstecz
+    if(wl)setTimeout(autoKrok,300);
+    powiadom();return wl;
+  }
+  /* wysyła tylko zdjęcia wgrane do Odbitek w tej sesji, po włączeniu, nie starsze niż 48 h */
+  function autoKrok(){
+    if(autoBiegnie||!autoWl()||!dysk()||st.dysk!=='ok'||!frames.druk)return;
+    autoBiegnie=true;
+    var w=autoWyslane(),od=autoOd(),t=teraz();
+    zrodlaOdbitek().then(function(r){
+      var cel=null;
+      r.lista.some(function(z){
+        if(!z.nowe||z.nowe<od||t-z.nowe>48*3600000)return false;
+        return z.wyniki.some(function(x){var k=z.uid+':'+x.key;if(w[k]||(autoBledy[k]||0)>=3)return false;cel={z:z,x:x,k:k};return true;});
+      });
+      if(!cel)return null;
+      w[cel.k]=teraz();autoZapisz(w);
+      return zOdbitek(cel.z.uid,cel.x.key).then(function(cid){st.auto={ostatnie:cel.z.name,kiedy:teraz(),cid:cid};powiadom();return true;},
+        function(e){delete w[cel.k];autoZapisz(w);autoBledy[cel.k]=(autoBledy[cel.k]||0)+1;st.auto={blad:e.message,kiedy:teraz()};powiadom();return null;});
+    }).then(function(dalej){autoBiegnie=false;if(dalej)setTimeout(autoKrok,500);},function(){autoBiegnie=false;});
+  }
   function start(){
     sprzataj().then(function(){if(dysk())odswiez();else{st.dysk='brak';powiadom();}});
     setInterval(sprzataj,60000);
+    autoOd();setInterval(autoKrok,5000);
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&Date.now()-ostatnio>20000)odswiez();});
   }
   return {stan:opisStanu,lista:lista,sub:sub,odswiez:odswiez,planuj:planuj,zOdbitek:zOdbitek,zrodlaOdbitek:zrodlaOdbitek,noweWlasne:noweWlasne,dodajWynik:dodajWynik,
     plik:plik,oryginal:oryginal,wybierz:wybierz,wybrane:wybrane,usunWybrany:usunWybrany,ponowOdbitki:ponowOdbitki,usun:usun,zlecenie:zlecenie,rekord:rekord,importuj:importuj,
-    znak:znak,start:start,sprzataj:sprzataj,kanon:kanon,shaBlob:shaBlob,sha256js:sha256js,DOST:DOST,LITERA:LITERA,odb:odb,teraz:teraz,
+    znak:znak,start:start,sprzataj:sprzataj,kanon:kanon,auto:autoWl,ustawAuto:ustawAuto,autoKrok:autoKrok,shaBlob:shaBlob,sha256js:sha256js,DOST:DOST,LITERA:LITERA,odb:odb,teraz:teraz,
     otworz:function(cid){POR.doOtwarcia=cid;go('porownaj');powiadom();}};
 })();
 
@@ -535,7 +566,7 @@ function odbPorDodatek(){
           wyn.push({key:key,dataUrl:r.dataUrl,formatTxt:formatTxt(t),
             settings:{schemat:'odbitki-pelny-kadr-1',format_cm:{szer:round1(t.w),wys:round1(t.h)},proporcje:ratioLabel(t.w,t.h),docelowo_px:{szer:px.w,wys:px.h},polecenie:pol}});
         });
-        return {uid:sp.uid,name:sp.name,w:sp.w,h:sp.h,data:exifIso(sp),aktywne:activeSource()===sp,porownaj:sp.porownaj||null,zrodloDataUrl:sp.dataUrl,wyniki:wyn};
+        return {uid:sp.uid,name:sp.name,w:sp.w,h:sp.h,data:exifIso(sp),aktywne:activeSource()===sp,porownaj:sp.porownaj||null,zrodloDataUrl:sp.dataUrl,wyniki:wyn,nowe:sp.porNowe||0};
       });
     },
     jest:function(uid){return !!sourceByUid(uid);},
@@ -551,7 +582,7 @@ function odbPorDodatek(){
         return ustawNa(entry,o).then(function(r){setActiveSource(state.sourcePhotos.indexOf(entry));return r;});
       });
     },
-    nowe:function(entry){if(nastepny){entry.porownaj=nastepny;entry.autoGenTried=true;nastepny=null;}},
+    nowe:function(entry){entry.porNowe=Date.now();if(nastepny){entry.porownaj=nastepny;entry.autoGenTried=true;nastepny=null;}},
     /* plik wgrany zwyczajnie (np. „Wybrane z Porównaj AI” w okienku zdjęć) — rozpoznany po sumie SHA-256 */
     znak:function(entry,file){
       if(entry.porownaj||!H.por.znak)return Promise.resolve();
@@ -595,11 +626,14 @@ function odbPorDodatek(){
   var row=$('regenerateRow'),btn=document.createElement('button'),hint=document.createElement('p');
   btn.type='button';btn.className='btn btn-ghost btn-small';btn.id='porownajBtn';btn.style.marginRight='.5rem';
   hint.className='regenerate-hint';hint.id='porownajHint';
-  hint.textContent='„⇆ Porównaj z ChatGPT”: ten wynik i to samo polecenie trafią do jednego folderu na Dysku Google — ChatGPT zrobi swoją wersję, a Ty wybierzesz lepszą.';
+  function tekstPodp(){return H.por&&H.por.auto&&H.por.auto()
+    ?'Nowe zdjęcia same trafiają też do ChatGPT (folder „Porównaj AI” na Dysku) — wynik ChatGPT pojawi się obok wyniku Gemini w „Porównaj AI”. Wyłączysz to w zakładce „Porównaj AI”.'
+    :'„⇆ Porównaj z ChatGPT”: ten wynik i to samo polecenie trafią do jednego folderu na Dysku Google — ChatGPT zrobi swoją wersję, a Ty wybierzesz lepszą.';}
+  hint.textContent=tekstPodp();
   if(row){row.insertBefore(btn,row.firstChild);row.appendChild(hint);}
   function przycisk(){
     var sp=activeSource(),moze=!!(sp&&state.editingQueueIndex===null&&sp.resultDataUrl&&sp.resultTarget);
-    btn.hidden=!moze;hint.hidden=!moze||!!(sp&&sp.porownaj);
+    btn.hidden=!moze;hint.hidden=!moze||!!(sp&&sp.porownaj);hint.textContent=tekstPodp();
     if(moze)btn.textContent=sp.porownaj?'⇆ Porównaj AI: wybrano '+sp.porownaj.nazwa:(sp.noAi?'⇆ Porównaj z ChatGPT (to zdjęcie jest bez AI)':'⇆ Porównaj z ChatGPT');
     btn.disabled=!!(sp&&sp.noAi&&!sp.porownaj);
   }

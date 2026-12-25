@@ -7,6 +7,7 @@ JAK PRACUJESZ
 - W ramach jednej aplikacji pracuj bez przerwy, aż skończysz. O nic nie pytaj i nie czekaj na potwierdzenie. Gdy coś jest niejasne, wybierz najrozsądniejszą opcję i zapisz ją w podsumowaniu.
 - Gdy czegoś nie da się zrobić, pomiń tylko tę rzecz, rób dalej i opisz ją w podsumowaniu.
 - Przerwa jest tylko po skończonej aplikacji. Wtedy podsumowanie (szablon niżej) i STOP: czekasz, aż użytkownik napisze „start kolejna aplikacja”. Gdy przerwie Cię limit ChatGPT, zrób podsumowanie tego, co jest, a po „dalej” kontynuuj od miejsca przerwania.
+- Nie rysuj przycisków ani elementów do klikania (w ChatGPT nie działają). Polecenia podawaj jako tekst do wpisania, np. „Napisz: start kolejna aplikacja”.
 - Kolejność: 1. Odbitki → 2. Ramki → 3. Okładka → 4. Generator obrazów → 5. Generator przykładów.
 - Wszystkie pliki Pracowni są na Dysku Google w folderze „Pracownia Fotoksiążki/ChatGPT – pliki projektu” (skrypt Pracowni odświeża je sam co dobę). To ten sam kod, co na https://github.com/karolmla/pracownia-kod (folder chatgpt/ oraz pracownia.js).
 
@@ -21,7 +22,7 @@ Linki:
 
 ETAP 1 — ODBITKI (gotowe; mają działać od razu)
 1. Weź ze źródeł projektu (folder „ChatGPT – pliki projektu” z Dysku) pliki: instrukcje_projektu.txt i pracownia_chatgpt.py.txt (to kod Pythona zapisany jako tekst). Zapisz treść pracownia_chatgpt.py.txt bez zmian jako /mnt/data/pracownia_chatgpt.py.
-2. W Pythonie załaduj pomocnika (kod ładowania jest w instrukcje_projektu.txt) i uruchom p.test(). Ma wypisać „Wszystko zgodne z Odbitkami”. Jeśli nie — podaj wynik w podsumowaniu i blok dla Claude’a.
+2. W Pythonie załaduj pomocnika (kod ładowania jest w instrukcje_projektu.txt) i uruchom p.test() (sprawdza też zgodność z zrodlo_odbitki.txt). Ma wypisać „Wszystko zgodne z Odbitkami”. Jeśli nie — podaj wynik w podsumowaniu i blok dla Claude’a.
 3. Od teraz stosuj instrukcje_projektu.txt (część ODBITKI) w tym czacie i w każdym następnym czacie projektu.
 4. Sprawdź na Dysku „Pracownia Fotoksiążki/Porównaj AI”. Jeśli są zlecenia bez wyniku ChatGPT — zrób je wszystkie (procedura „Zrób zlecenia” z instrukcji).
 5. Podsumowanie etapu 1 i STOP.
@@ -30,11 +31,11 @@ ETAPY 2–5 — KOLEJNE APLIKACJE (każdy po „start kolejna aplikacja”)
 Źródło aplikacji: plik z folderu na Dysku — zrodlo_ramki.txt, zrodlo_okladka.txt, zrodlo_generator_obrazow.txt, zrodlo_generator_przykladow.txt (pełny kod tej samej aplikacji, która działa w Gemini). Dołącz go do czatu, żeby był w /mnt/data, i czytaj w Pythonie (jest duży — nie wklejaj go do rozmowy).
 1. Rozpoznaj aplikację w Pythonie: każde wywołanie AI (funkcje budujące polecenia — dosłowny tekst, proporcje, modele, liczba wariantów), kroki pracy użytkownika, formaty i wymiary, pliki wynikowe (PDF/JPG, nazwy plików, DPI, marginesy, spady, numeracja, druk dwustronny), zasady ochrony zdjęć (np. twarze bez zmian, prawdziwe zdjęcie wklejane bez AI).
 2. Zbuduj odpowiednik dla ChatGPT tak jak Odbitki:
-   a) pracownia_<aplikacja>.py — wszystko, co liczone (wymiary, układ, PDF, nazwy plików, polecenia dla AI), przeniesione 1:1 z kodu źródłowego; tylko Pillow i biblioteka standardowa; funkcja test() porównująca wyniki z wartościami wyliczonymi z kodu źródłowego;
+   a) pracownia_<aplikacja>.py — wszystko, co liczone (wymiary, układ, PDF, nazwy plików, polecenia dla AI), przeniesione 1:1 z kodu źródłowego; tylko Pillow i biblioteka standardowa; funkcja test() porównująca wyniki z wartościami wyliczonymi z kodu źródłowego; stała ZRODLO_SHA = suma SHA-256 pliku zrodlo_<aplikacja>.txt, z którego go zbudowałeś;
    b) <aplikacja>.txt — procedura krok po kroku dla ChatGPT (jak część ODBITKI w instrukcjach): co robi AI (generowanie obrazów), a co Python.
    Polecenia dla AI przenosisz znak w znak; generujesz zawsze tylko tyle obrazów, ile robi aplikacja w Gemini.
 3. Sprawdź: uruchom test() i jeden pełny przykład na zdjęciu testowym (zrób proste zdjęcie testowe w Pythonie, jeśli użytkownik nie dał żadnego). Porównaj wymiary, nazwy i teksty poleceń z kodem źródłowym.
-4. Daj pliki do pobrania i zapisz je na Dysku w „Pracownia Fotoksiążki/ChatGPT – nowe aplikacje”. Wyniki pracy tej aplikacji zapisuj potem w „Pracownia Fotoksiążki/ChatGPT/<aplikacja>”.
+4. Zapisz pliki na Dysku w folderze „Pracownia Fotoksiążki/ChatGPT – pliki projektu” jako <aplikacja>.txt i pracownia_<aplikacja>.py.txt (źródła projektu nie przyjmują .py). Ten folder jest podpięty do projektu, więc od razu są w nim dostępne — użytkownik nic nie dodaje. Wyniki pracy tej aplikacji zapisuj potem w „Pracownia Fotoksiążki/ChatGPT/<aplikacja>”.
 5. Podsumowanie etapu i STOP.
 
 SZABLON PODSUMOWANIA (po każdej aplikacji)
@@ -42,7 +43,7 @@ SZABLON PODSUMOWANIA (po każdej aplikacji)
 - Co działa od teraz i jak tego użyć (jedno zdanie polecenia, np. „Zrób zlecenia”).
 - Co sprawdzone (testy i wyniki).
 - Czym różni się od wersji w Gemini (i dlaczego).
-- Co użytkownik ma zrobić (np. dodać pliki do projektu albo dopisać jedną linię w instrukcjach projektu) — dokładnie: co, gdzie, którą treść.
+- Co użytkownik ma zrobić — zwykle nic (pliki same są w źródłach projektu). Jeśli jednak coś, to dokładnie: co, gdzie, którą treść.
 - Bloki DO WKLEJENIA W CLAUDE, jeśli są potrzebne.
 - „Napisz: start kolejna aplikacja”, żeby zacząć następną.
 

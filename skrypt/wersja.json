@@ -1,8 +1,8 @@
 {
-  "wersja": 8,
-  "opis": "Pracownia dla ChatGPT: wyniki ChatGPT zapisane gdziekolwiek na Dysku (z numerem zlecenia w nazwie) same trafiają do właściwego porównania; skrypt co dobę kopiuje pliki projektu „Pracownia – ChatGPT” i kod aplikacji do folderu „Pracownia Fotoksiążki/ChatGPT – pliki projektu”.",
+  "wersja": 9,
+  "opis": "Jedno ustawienie „Gdzie zapisywać pliki” (Dysk Google / Dysk Google i Synology / Synology) dla całej Pracowni i wyników z ChatGPT; stałe foldery „Synology/Gemini”, „Synology/ChatGPT” i „Porównaj AI” (nigdy nie usuwane ani zakładane od nowa); pliki z Pracowni i z ChatGPT same idą do kosza Dysku po 2 tygodniach (przy „Synology” po 48 godzinach).",
   "skrypt": "Dysk_Google_skrypt.gs",
   "manifest": "appsscript.json",
-  "sha256Skrypt": "cc70fa28a0bdca4e49a6ca94d8aa04231d4b9cce9fb29054fc439bbe4122a021",
+  "sha256Skrypt": "9e68bceec3abbee122e34405e063edcac910b343b2854700a648303f54fead8c",
   "sha256Manifest": "349b03d999674ebfec695b20a9ebe8fa5a913b5dc9113194fd7e90a549c83397"
 }

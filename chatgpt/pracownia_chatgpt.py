@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Pracownia – ChatGPT · pomocnik Odbitek („Pełny Kadr”) i „Porównaj AI”
-Wersja 1 · 25.12.2026 · https://github.com/karolmla/pracownia-kod/tree/main/chatgpt
+Wersja 2 · 25.12.2026 · https://github.com/karolmla/pracownia-kod/tree/main/chatgpt
 
 Ten plik uruchamia ChatGPT w swoim Pythonie (wystarczy Pillow i biblioteka standardowa).
 Liczy dokładnie tak samo jak Odbitki w Pracowni Fotoksiążki: te same formaty, to samo DPI,
@@ -30,7 +30,7 @@ import unicodedata
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-WERSJA = '1 · 25.12.2026'
+WERSJA = '2 · 25.12.2026'
 Image.MAX_IMAGE_PIXELS = None   # odbitki 20×30 cm w 1200 DPI mają ponad 130 mln pikseli
 
 # ---------- te same stałe co w Odbitkach ----------
@@ -600,9 +600,69 @@ def test():
     finally:
         shutil.rmtree(KATALOG, ignore_errors=True)
         KATALOG = stary
+    try:
+        z_src = zgodnosc_ze_zrodlem()
+        if z_src:
+            bledy.append('Odbitki w Pracowni zmieniły się: ' + ', '.join(z_src))
+    except Exception as e:
+        print('Nie sprawdziłem zgodności z kodem Odbitek: %s' % e)
     print(('Wszystko zgodne z Odbitkami (%d przypadków + odbitka i PDF). Pomocnik %s gotowy.' % (len(_WZORCE), WERSJA)) if not bledy
           else 'NIEZGODNE:\n- ' + '\n- '.join(bledy))
     return not bledy
+
+
+# Odcisk fragmentów kodu Odbitek (Pracownia 95), z których przeniesiono ten pomocnik. Gdy Odbitki w Pracowni
+# się zmienią, zgodnosc_ze_zrodlem() powie, które części — wtedy pomocnik trzeba uaktualnić (robi to Claude).
+_ODCISK = {"buildPrompt": "62c502f8def9c321", "ratioLabel": "3e49634cc9c629a8", "gcd": "da9d7b299991ba31", "round1": "601ee02723a2fea4", "printDpiFor": "118cbe7ad82cc407", "targetPx": "bb7fd21189e879f5", "orientedTargetCm": "9536256d56451406", "whiteFrameDataUrl": "91ebad654abc9a18", "extractExifDateFromArrayBuffer": "4f8132b00aef3d10", "drawDateStamp": "d72e9ffcd85fc730", "buildTilePortraitCanvas": "2b1085291831c85e", "safeDpiFor": "b1cc45227b9cf098", "formatDatePL": "db066223c3247a7f", "FORMATS": "1314fe42d255cc0b", "DPI": "74be24f37d1d3284", "PRINT_MIN_LONG_PX": "1b9e36235b840bf2", "WHITE_FRAME_MARGIN": "a11452238e0b3e7d", "CANVAS_AREA_CAP": "39e48822e186aeec"}
+_FUNKCJE = ['buildPrompt', 'ratioLabel', 'gcd', 'round1', 'printDpiFor', 'targetPx', 'orientedTargetCm', 'whiteFrameDataUrl',
+            'extractExifDateFromArrayBuffer', 'drawDateStamp', 'buildTilePortraitCanvas', 'safeDpiFor', 'formatDatePL']
+ROZMOWA_PRACOWNI = 'https://claude.ai/chat/d31fbade-79e8-46be-ac81-7ac25163de7f'
+
+
+def _wytnij_funkcje(kod, nazwa):
+    i = kod.find('function ' + nazwa + '(')
+    if i < 0:
+        return None
+    j, d = kod.find('{', i), 0
+    for k in range(j, len(kod)):
+        if kod[k] == '{':
+            d += 1
+        elif kod[k] == '}':
+            d -= 1
+            if d == 0:
+                return kod[i:k + 1]
+    return None
+
+
+def zgodnosc_ze_zrodlem(sciezka=None):
+    """Porównuje pomocnika z aktualnym kodem Odbitek (plik zrodlo_odbitki.txt z folderu „ChatGPT – pliki projektu”).
+    Zwraca listę zmienionych części ([] = wszystko jak w Odbitkach)."""
+    if sciezka is None:
+        import glob
+        k = sorted(glob.glob(os.path.join(KATALOG, '**', 'zrodlo_odbitki*'), recursive=True))
+        if not k:
+            print('Brak pliku zrodlo_odbitki.txt — dołącz go z folderu „ChatGPT – pliki projektu” na Dysku, żeby sprawdzić zgodność.')
+            return None
+        sciezka = k[-1]
+    with open(sciezka, encoding='utf-8') as f:
+        kod = f.read()
+    h = lambda t: hashlib.sha256(t.encode('utf-8')).hexdigest()[:16] if t is not None else None
+    teraz = {n: h(_wytnij_funkcje(kod, n)) for n in _FUNKCJE}
+    i = kod.find('var FORMATS = [')
+    teraz['FORMATS'] = h(kod[i:kod.find('];', i) + 2] if i >= 0 else None)
+    for c in ('DPI', 'PRINT_MIN_LONG_PX', 'WHITE_FRAME_MARGIN', 'CANVAS_AREA_CAP'):
+        m = re.search(r'^[ \t]*var ' + c + r' =.*$', kod, re.M)
+        teraz[c] = h(m.group(0).strip() if m else None)
+    zmiany = [n for n in _ODCISK if teraz.get(n) != _ODCISK[n]]
+    if not zmiany:
+        print('Odbitki w Pracowni liczą tak samo jak ten pomocnik (sprawdzone: %d części kodu).' % len(_ODCISK))
+    else:
+        print('ZMIANA W ODBITKACH: %s. Pomocnik trzeba uaktualnić, zanim zrobisz kolejne odbitki.\n\n'
+              'DO WKLEJENIA W CLAUDE — rozmowa: %s\n'
+              'Odbitki w Pracowni zmieniły się w: %s. Uaktualnij pomocnika chatgpt/pracownia_chatgpt.py (polecenie dla AI, formaty, DPI) '
+              'do nowego kodu Odbitek, uruchom jego test i wgraj na GitHuba; skrypt sam skopiuje go do projektu ChatGPT.'
+              % (', '.join(zmiany), ROZMOWA_PRACOWNI, ', '.join(zmiany)))
+    return zmiany
 
 
 def formaty():

@@ -52,7 +52,9 @@ raz("   out:'<b>Wynik:</b> PDF do druku w skali 1:1, z miarką kontrolną'},\n",
 raz("var PODF={ramki:'Ramki',okladka:'Okładka',druk:'Odbitki',", "var PODF={ramki:'Ramki',okladka:'Okładka',druk:'Odbitki',porownaj:'Porównaj AI - pliki',", 'PODF');
 
 /* 5. moduł Porównaj AI w Pracowni + dodatek do Odbitek */
-raz('/* ---------- budowa menu i przełącznika ---------- */', fs.readFileSync(path.join(SRC, 'hub_por.js'), 'utf8') + '\n/* ---------- budowa menu i przełącznika ---------- */', 'budowa menu');
+raz('/* ---------- budowa menu i przełącznika ---------- */', fs.readFileSync(path.join(SRC, 'hub_por.js'), 'utf8') + '\n' +
+    (fs.existsSync(path.join(SRC, 'hub_zapis.js')) ? fs.readFileSync(path.join(SRC, 'hub_zapis.js'), 'utf8') + '\n' : '') +
+    '/* ---------- budowa menu i przełącznika ---------- */', 'budowa menu');
 raz('function buildDoc(id){\n  var html=decode(id);\n', 'function buildDoc(id){\n  var html=decode(id);\n  if(id===\'druk\')html=ODB.patch(html);   /* Porównaj AI: dodatek do Odbitek wstawiany przy otwarciu (kod Odbitek w pliku bez zmian) */\n', 'buildDoc');
 raz('window.__PRACOWNIA={ev:ev,go:go,', 'window.__PRACOWNIA={ev:ev,go:go,por:POR,odbPor:ODB,current:function(){return current;},', '__PRACOWNIA');
 raz('  if(current){ensureFrame(current).classList.add(\'on\');}\n', '  if(current){ensureFrame(current).classList.add(\'on\');}\n  if(current===\'porownaj\')POR.odswiez();else POR.planuj();\n', 'go');

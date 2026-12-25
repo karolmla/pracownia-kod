@@ -97,6 +97,11 @@
   .cbody{padding:.9rem 1rem 1rem;display:grid;gap:.45rem;align-content:start;}
   .cbody h3{font-size:1.15rem;line-height:1.2;overflow-wrap:anywhere;}
   .meta{font-size:.84rem;color:var(--ink-soft);}
+  .auto-sw{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:var(--paper,#fff);border:1px solid var(--line,rgba(0,0,0,.12));border-radius:14px;padding:12px 14px;margin:0 0 14px;cursor:pointer;font:inherit;color:inherit}
+  .auto-sw b{display:block;font-size:.98rem}.auto-sw small{display:block;margin-top:3px;font-size:.84rem;color:var(--ink-soft)}
+  .auto-sw .knob{flex:0 0 44px;height:26px;border-radius:13px;background:#c9c4b8;position:relative;margin-top:2px;transition:background .2s}
+  .auto-sw .knob::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s}
+  .auto-sw[aria-checked="true"] .knob{background:var(--accent,#c2410c)}.auto-sw[aria-checked="true"] .knob::after{transform:translateX(18px)}
   .chips{display:flex;flex-wrap:wrap;gap:.35rem;margin:0;padding:0;list-style:none;}
   .chips li{font-size:.78rem;padding:.2rem .55rem;border-radius:99px;background:var(--paper);border:1px solid var(--steel-line);}
   .chips li.ok{border-color:rgba(63,122,82,.45);background:#EAF3EC;color:#2f6140;}
@@ -225,6 +230,7 @@
   <section class="step" id="krok1">
     <div class="step-head"><span class="frame-no">01</span><h2>Nowe porównanie</h2></div>
     <p class="step-desc">Zdjęcia z Odbitek, które mają już wynik Gemini. Zaznacz i dotknij „Porównaj” — do folderu na Dysku trafi kopia oryginału, wynik Gemini i zlecenie dla ChatGPT z tym samym poleceniem. Możesz też w Odbitkach, przy wyniku, dotknąć „⇆ Porównaj z ChatGPT”.</p>
+    <button class="auto-sw" id="autoSw" type="button" role="switch" aria-checked="true"><span class="knob" aria-hidden="true"></span><span><b>Każde nowe zdjęcie z Odbitek od razu też do ChatGPT</b><small id="autoOpis">Wgrywasz zdjęcie raz — w Odbitkach. Gdy Gemini zrobi wynik, Pracownia sama zakłada porównanie na Dysku, a ChatGPT robi swoją wersję po „Zrób zlecenia” w projekcie „Pracownia – ChatGPT”.</small></span></button>
     <div id="zrodla"></div>
     <details class="inne" id="inne">
       <summary>Inne zdjęcie (spoza Odbitek)</summary>
@@ -328,8 +334,21 @@ function kiedy(ms){var d=new Date(ms),q=function(x){return (x<10?'0':'')+x;};ret
 function zaIle(ms){var s=Math.round((ms-P.teraz())/60000);if(s<=0)return 'już po terminie';if(s<2)return 'za chwilę';var h=Math.floor(s/60),m=s%60;return 'za '+(h?h+' h ':'')+(h&&!m?'':m+' min');}
 function exp(v){return Date.parse(v.expires_at);}
 
+/* ---------- „wgrywam raz — trafia do obu” ---------- */
+function renderAuto(){
+  var b=$('autoSw');if(!b)return;var wl=!P.auto||P.auto();
+  b.setAttribute('aria-checked',String(!!wl));
+  var a=(P.stan&&P.stan().auto)||null,o=$('autoOpis');
+  if(o&&wl&&a&&a.ostatnie)o.textContent='Włączone. Ostatnio wysłane do ChatGPT: „'+a.ostatnie+'” ('+kiedy(a.kiedy)+'). W ChatGPT napisz w projekcie „Pracownia – ChatGPT”: Zrób zlecenia.';
+  else if(o&&wl&&a&&a.blad)o.textContent='Włączone, ale ostatnie wysłanie się nie udało: '+a.blad+'. Pracownia spróbuje jeszcze raz.';
+  else if(o&&wl)o.textContent='Włączone. Wgrywasz zdjęcie raz — w Odbitkach. Gdy Gemini zrobi wynik, Pracownia sama zakłada porównanie na Dysku, a ChatGPT robi swoją wersję po „Zrób zlecenia” w projekcie „Pracownia – ChatGPT”.';
+  else if(o)o.textContent='Wyłączone — do ChatGPT trafiają tylko zdjęcia, przy których dotkniesz „⇆ Porównaj z ChatGPT”.';
+}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#autoSw');if(!b||!P.ustawAuto)return;var wl=P.ustawAuto(!P.auto());renderAuto();toast(wl?'Nowe zdjęcia z Odbitek będą trafiać też do ChatGPT.':'Wyłączone: do ChatGPT tylko po dotknięciu „⇆ Porównaj z ChatGPT”.');});
+
 /* ---------- stan wspólnego folderu ---------- */
 function renderStatus(){
+  renderAuto();
   var s=P.stan(),o=s.odbitki||{},h='';
   var row=function(cls,b,small){return '<div class="srow '+cls+'"><span class="dot" aria-hidden="true"></span><div><b>'+b+'</b>'+(small?'<small>'+small+'</small>':'')+'</div></div>';};
   if(s.dysk==='ok')h+=row('ok','Wspólny folder na Dysku Google: działa','Pracownia Fotoksiążki › Porównaj AI — po jednym folderze na porównanie. Skrypt Google usuwa kopie na stałe 24 godziny po ich utworzeniu, także gdy Pracownia jest zamknięta.'+(s.sprawdzono?' Ostatnie sprawdzenie: '+new Date(s.sprawdzono).toLocaleTimeString('pl-PL')+'.':''));
