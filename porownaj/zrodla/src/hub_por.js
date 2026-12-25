@@ -486,19 +486,19 @@ var POR=(function(){
    Odbitek z innej rozmowy nie zgubi porównania. Każde miejsce wstawienia musi wystąpić w kodzie Odbitek dokładnie raz —
    jeśli któregoś brakuje (Odbitki bardzo się zmieniły), dodatek się NIE wstawia, Odbitki działają jak dotąd, a zakładka
    „Porównaj AI” pokazuje, że wybór nie trafi sam do Odbitek.
-   Co robi: (1) zdjęcie z wybranym wynikiem z Porównaj AI nie idzie już samo do Gemini — w formacie z porównania jego wynikiem
-   jest wybrany obraz, w innym formacie — cały wybrany obraz z białą ramką (bez AI); „Generuj AI ponownie” działa po drugim
-   dotknięciu; bez automatycznego doostrzania przy eksporcie; (2) przycisk „⇆ Porównaj z ChatGPT” przy wyniku Gemini;
+   Co robi: (1) w formacie wybranym w porównaniu wynikiem zdjęcia jest wybrany obraz (bez ponownego AI), a „Generuj AI ponownie”
+   działa po drugim dotknięciu; każdy INNY format tego zdjęcia robi Gemini jak zawsze (i ten wynik też idzie do porównania);
+   PDF powstaje dokładnie jak dla wyniku Gemini (to samo doostrzanie przy powiększaniu); (2) przycisk „⇆ Porównaj z ChatGPT” przy wyniku Gemini;
    (3) okno window.__ODB_POR dla Pracowni. */
 var ODB={ok:null,powod:'',
   /* [kotwica, wstawka, sposób: 'po' = za kotwicą, 'zamien' = zamiast kotwicy] */
   WSTAWKI:[
     ["  function generatePhotoInBackground(sp){\n    var target = targetCmForSize(sp.w, sp.h);\n    if (!sp.dataUrl || !target) return Promise.resolve();\n",
-     "    if (sp.porownaj && window.__ODB_POR) return window.__ODB_POR.bezAi(sp, target);   // [Pracownia · Porównaj AI]\n",'po'],
+     "    if (sp.porownaj && window.__ODB_POR && formatCacheKey(target.w, target.h) === sp.porownaj.key) return window.__ODB_POR.bezAi(sp, target);   // [Pracownia · Porównaj AI] tylko format wybrany w porównaniu; inne formaty robi Gemini jak zawsze\n",'po'],
     ["      sp.autoGenTried = true;\n    }\n    performGeneration();\n  }",
-     "      sp.autoGenTried = true;\n      if (sp.porownaj && window.__ODB_POR){ window.__ODB_POR.bezAiAktywne(sp); return; }   // [Pracownia · Porównaj AI]\n    }\n    performGeneration();\n  }",'zamien'],
+     "      sp.autoGenTried = true;\n      var porT = currentTargetCm();\n      if (sp.porownaj && window.__ODB_POR && porT && formatCacheKey(porT.w, porT.h) === sp.porownaj.key){ window.__ODB_POR.bezAiAktywne(sp); return; }   // [Pracownia · Porównaj AI] tylko format wybrany w porównaniu\n    }\n    performGeneration();\n  }",'zamien'],
     ["    var target = orientedTargetCm(sp.w, sp.h, fmt.short, fmt.long), srcVer = sp.srcVer || 0;\n",
-     "    if (sp.porownaj && window.__ODB_POR) return window.__ODB_POR.innyFormat(sp, target, key);   // [Pracownia · Porównaj AI]\n",'po'],
+     "    if (sp.porownaj && window.__ODB_POR && key === sp.porownaj.key) return window.__ODB_POR.innyFormat(sp, target, key);   // [Pracownia · Porównaj AI] tylko format wybrany w porównaniu; inne formaty robi Gemini jak zawsze\n",'po'],
     ["    state.sourcePhotos.push(entry);\n    return readImageFile(file).then(function(res){\n",
      "    state.sourcePhotos.push(entry);\n    if (window.__ODB_POR) window.__ODB_POR.nowe(entry);   // [Pracownia · Porównaj AI]\n    return readImageFile(file).then(function(res){\n",'zamien'],
     ["          entry.exifDate = extractExifDateFromArrayBuffer(buf);\n",
@@ -508,9 +508,7 @@ var ODB={ok:null,powod:'',
     ["      showResultBanner(!!sp.noAi);\n      $('regenerateRow').hidden = false;\n",
      "      if (window.__ODB_POR) window.__ODB_POR.baner(sp);   // [Pracownia · Porównaj AI]\n",'po'],
     ["    if (sp.status === 'ready') return sp.noAi ?",
-     "    if (sp.status === 'ready' && sp.porownaj && sp.porownaj.provider) return {cls: sp.noAi ? 'badge-frame' : 'badge-ready', text:'⇆', title:'Wybrany w Porównaj AI: ' + (sp.porownaj.nazwa || '') + ' — bez ponownego AI'};   // [Pracownia · Porównaj AI]\n    if (sp.status === 'ready') return sp.noAi ?",'zamien'],
-    ["    if (qScale < 0.98){ applyMildSharpen(ctx, pxW, pxH, 0.18); }\n",
-     "    var porSp = state.editingQueueIndex === null ? activeSource() : sourceByUid((state.photos[state.editingQueueIndex] || {}).srcUid);   // [Pracownia · Porównaj AI]\n    if (qScale < 0.98 && !(porSp && porSp.porownaj)){ applyMildSharpen(ctx, pxW, pxH, 0.18); }   // wybrany obraz z Porównaj AI: bez doostrzania\n",'zamien'],
+     "    if (sp.status === 'ready' && sp.porownaj && sp.porownaj.provider && sp.resultTarget && formatCacheKey(sp.resultTarget.w, sp.resultTarget.h) === sp.porownaj.key) return {cls: sp.noAi ? 'badge-frame' : 'badge-ready', text:'⇆', title:'Wybrany w Porównaj AI: ' + (sp.porownaj.nazwa || '') + ' — bez ponownego AI'};   // [Pracownia · Porównaj AI]\n    if (sp.status === 'ready') return sp.noAi ?",'zamien'],
     ["  loadMemory();\n  loadQueueFromStorage();\n",null,'po']
   ],
   patch:function(html){
@@ -560,7 +558,7 @@ function odbPorDodatek(){
         Object.keys(sp.formatResults||{}).forEach(function(key){
           var r=sp.formatResults[key];if(!r||!r.dataUrl)return;
           var biez=sp.resultTarget&&klucz(sp.resultTarget)===key;
-          if(r.noAi||(biez&&sp.noAi)||(sp.porownaj&&sp.porownaj.key!==key))return;   // bez AI = nie ma czego porównywać
+          if(r.noAi||(biez&&sp.noAi))return;   // bez AI = nie ma czego porównywać
           if(sp.porownaj&&sp.porownaj.key===key)return;                             // już wybrany w Porównaj AI
           var d=key.split('x').map(Number),t=orientedTargetCm(sp.w,sp.h,d[0],d[1]),px=targetPx(t);
           var pol=buildPrompt(sp.w/sp.h,t.w/t.h,px.w,px.h,t);
@@ -614,12 +612,9 @@ function odbPorDodatek(){
       przycisk();
       if(!sp||!sp.porownaj)return;
       var b=$('resultReadyBanner'),k=sp.resultTarget?klucz(sp.resultTarget):'';
-      b.textContent=k===sp.porownaj.key
-        ?'⇆ Wybrany w „Porównaj AI”: wynik '+sp.porownaj.nazwa+' — wstawiony bez ponownego AI. Kadr dopasujesz, przeciągając zdjęcie.'
-        :'⇆ Wybrany w „Porównaj AI” ('+sp.porownaj.nazwa+') dla innego formatu — tutaj cały obraz z białą ramką, bez AI.';
+      if(k!==sp.porownaj.key)return;   // inny format: zwykły wynik Gemini, zwykły baner Odbitek
+      b.textContent='⇆ Wybrany w „Porównaj AI”: wynik '+sp.porownaj.nazwa+' — wstawiony bez ponownego AI. Kadr dopasujesz, przeciągając zdjęcie.';
       b.hidden=false;
-      var q=$('qualityMsg');
-      if(q&&/doostrzony/.test(q.textContent))q.textContent=q.textContent.replace(/ — obraz zostanie delikatnie powiększony i automatycznie doostrzony przy eksporcie do PDF\./,' — obraz zostanie powiększony do druku przy eksporcie do PDF, bez doostrzania (to wybrany obraz z Porównaj AI).');
     }
   };
   window.__ODB_POR=api;
@@ -636,16 +631,17 @@ function odbPorDodatek(){
     :'„⇆ Porównaj z ChatGPT”: ten wynik i to samo polecenie trafią do jednego folderu na Dysku Google — ChatGPT zrobi swoją wersję, a Ty wybierzesz lepszą.';}
   hint.textContent=tekstPodp();
   if(row){row.insertBefore(btn,row.firstChild);row.insertBefore(gpt,btn.nextSibling);row.appendChild(hint);row.appendChild(cmd);}
+  function wybranyTu(sp){return !!(sp&&sp.porownaj&&sp.resultTarget&&klucz(sp.resultTarget)===sp.porownaj.key);}
   function przycisk(){
-    var sp=activeSource(),moze=!!(sp&&state.editingQueueIndex===null&&sp.resultDataUrl&&sp.resultTarget);
-    btn.hidden=!moze;hint.hidden=!moze||!!(sp&&sp.porownaj);hint.textContent=tekstPodp();
-    gpt.hidden=!moze||!!(sp&&sp.porownaj)||!(H.por&&H.por.auto&&H.por.auto()&&H.por.stan&&H.por.stan().dysk==='ok');cmd.hidden=gpt.hidden;
-    if(moze)btn.textContent=sp.porownaj?'⇆ Porównaj AI: wybrano '+sp.porownaj.nazwa:(sp.noAi?'⇆ Porównaj z ChatGPT (to zdjęcie jest bez AI)':'⇆ Porównaj z ChatGPT');
-    btn.disabled=!!(sp&&sp.noAi&&!sp.porownaj);
+    var sp=activeSource(),moze=!!(sp&&state.editingQueueIndex===null&&sp.resultDataUrl&&sp.resultTarget),wyb=wybranyTu(sp);
+    btn.hidden=!moze;hint.hidden=!moze||wyb;hint.textContent=tekstPodp();
+    gpt.hidden=!moze||wyb||!(H.por&&H.por.auto&&H.por.auto()&&H.por.stan&&H.por.stan().dysk==='ok');cmd.hidden=gpt.hidden;
+    if(moze)btn.textContent=wyb?'⇆ Porównaj AI: wybrano '+sp.porownaj.nazwa:(sp.noAi?'⇆ Porównaj z ChatGPT (to zdjęcie jest bez AI)':'⇆ Porównaj z ChatGPT');
+    btn.disabled=!!(sp&&sp.noAi&&!wyb);
   }
   btn.addEventListener('click',function(){
     var sp=activeSource();if(!sp||!sp.resultTarget)return;
-    if(sp.porownaj){H.por.otworz(sp.porownaj.cid);return;}
+    if(wybranyTu(sp)){H.por.otworz(sp.porownaj.cid);return;}
     btn.disabled=true;btn.textContent='⇆ Przygotowuję porównanie…';
     H.por.zOdbitek(sp.uid,klucz(sp.resultTarget)).then(function(cid){btn.disabled=false;przycisk();H.por.otworz(cid);},
       function(e){btn.disabled=false;przycisk();announce('Porównanie się nie udało: '+e.message);var b=$('resultReadyBanner');b.textContent='⇆ Porównanie się nie udało: '+e.message;b.hidden=false;});
@@ -657,7 +653,7 @@ function odbPorDodatek(){
     b.parentNode.addEventListener('click',function(e){
       if(e.target!==b&&!b.contains(e.target))return;
       var sp=state.editingQueueIndex===null?activeSource():null;
-      if(!sp||!sp.porownaj)return;
+      if(!wybranyTu(sp))return;
       if(b._porSure&&Date.now()-b._porSure<5000){b._porSure=0;delete sp.porownaj;return;}
       e.stopPropagation();e.preventDefault();b._porSure=Date.now();
       var bylo=b.textContent;b.textContent='Na pewno? To zdjęcie wybrałeś w Porównaj AI — dotknij jeszcze raz, żeby Gemini zrobiło nowe';
